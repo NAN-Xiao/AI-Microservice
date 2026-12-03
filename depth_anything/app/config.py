@@ -84,12 +84,12 @@ def _build_settings() -> "Settings":
         ),
         comfyui_concurrency=_from_env(
             "COMFYUI_CONCURRENCY",
-            _section_get(c, "comfyui", "concurrency", 1),
+            _section_get(c, "comfyui", "concurrency", 0),
             int,
         ),
         comfyui_max_queue_size=_from_env(
             "COMFYUI_MAX_QUEUE_SIZE",
-            _section_get(c, "comfyui", "max_queue_size", 4),
+            _section_get(c, "comfyui", "max_queue_size", 10),
             int,
         ),
         workflow_path=str(

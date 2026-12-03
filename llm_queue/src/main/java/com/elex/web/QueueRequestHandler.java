@@ -65,15 +65,20 @@ public class QueueRequestHandler {
     }
 
     /**
-     * 健康检查接口。
+     * 健康检查与队列状态接口。
      *
      * @param request 当前请求
-     * @return 服务状态和当前队列长度
+     * @return 服务状态和当前队列槽位详情
      */
     public Mono<ServerResponse> health(ServerRequest request) {
         return ServerResponse.ok().bodyValue(Map.of(
                 "status", "UP",
-                "queueSize", queueService.queueSize()
+                "queueSize", queueService.queueSize(),
+                "capacity", queueService.capacity(),
+                "occupiedSlots", queueService.occupiedSlots(),
+                "remainingSlots", queueService.remainingSlots(),
+                "queueFull", queueService.isQueueFull(),
+                "activeService", queueService.activeService()
         ));
     }
 
@@ -94,6 +99,9 @@ public class QueueRequestHandler {
                 request.uri().getRawQuery() == null ? "" : request.uri().getRawQuery(),
                 request.uri()
         );
+        if ("/queue/status".equals(path) || "/proxy/queue/status".equals(path)) {
+            return health(request);
+        }
         if (path.startsWith(PROXY_PATH_PREFIX + "/") || PROXY_PATH_PREFIX.equals(path)) {
             return proxy(request);
         }

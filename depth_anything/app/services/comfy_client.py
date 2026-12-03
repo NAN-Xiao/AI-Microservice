@@ -25,6 +25,27 @@ class ComfyQueueFullError(ComfyError):
     pass
 
 
+async def check_comfy_queue_available() -> None:
+    """在执行耗时的视频预处理和文件上传前，快速探测底层 llm_queue 是否已满。"""
+    base_url = (settings.comfyui_base_url or "").rstrip("/")
+    if not base_url:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            resp = await client.get(f"{base_url}/queue/status")
+    except httpx.HTTPError:
+        return
+
+    _raise_for_queue_full(resp)
+    if resp.status_code == 200:
+        try:
+            payload = resp.json()
+        except Exception:
+            return
+        if isinstance(payload, dict) and payload.get("queueFull") is True:
+            raise ComfyQueueFullError("队列已满，请等待")
+
+
 def _load_workflow_template() -> dict[str, Any]:
     workflow_file = PROJECT_ROOT / settings.workflow_path
     if not workflow_file.is_file():
@@ -289,7 +310,11 @@ async def _enqueue_prompt(
     resp = await client.post(
         f"{base_url}/prompt",
         json=payload,
-        headers={"llm_queue_request": "1"},
+        headers={
+            "llm_queue_request": "1",
+            "X-Llm-Queue-Source-Service": settings.service_name,
+            "X-Llm-Queue-Source-Path": "/api/depth-anything/video-depth",
+        },
     )
     _raise_for_queue_full(resp)
     resp.raise_for_status()

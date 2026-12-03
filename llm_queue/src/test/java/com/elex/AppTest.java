@@ -41,6 +41,7 @@ class AppTest {
     private static final AtomicInteger ACTIVE_REQUESTS = new AtomicInteger();
     private static final AtomicInteger MAX_ACTIVE_REQUESTS = new AtomicInteger();
     private static final AtomicInteger PROMOT_REQUESTS = new AtomicInteger();
+    private static final AtomicInteger FREE_REQUESTS = new AtomicInteger();
     private static final AtomicInteger HISTORY_POLLS = new AtomicInteger();
     private static final Map<String, AtomicInteger> HISTORY_POLLS_BY_TASK = new ConcurrentHashMap<>();
     private static final List<String> UPSTREAM_BODIES = Collections.synchronizedList(new ArrayList<>());
@@ -60,6 +61,7 @@ class AppTest {
         ACTIVE_REQUESTS.set(0);
         MAX_ACTIVE_REQUESTS.set(0);
         PROMOT_REQUESTS.set(0);
+        FREE_REQUESTS.set(0);
         HISTORY_POLLS.set(0);
         HISTORY_POLLS_BY_TASK.clear();
         UPSTREAM_BODIES.clear();
@@ -232,8 +234,35 @@ class AppTest {
 
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("\"status\":\"UP\""));
+        assertTrue(response.body().contains("\"capacity\":20"));
+        assertTrue(response.body().contains("\"queueFull\":false"));
         assertEquals(0, UPSTREAM_BODIES.size());
         assertEquals(0, queueService.queueSize());
+
+        HttpRequest proxyStatusReq = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/proxy/queue/status"))
+                .GET()
+                .build();
+        HttpResponse<String> proxyStatusResp = client.send(proxyStatusReq, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, proxyStatusResp.statusCode());
+        assertTrue(proxyStatusResp.body().contains("\"remainingSlots\":20"));
+    }
+
+    @Test
+    void serviceSwitchTriggersComfyFreeMemoryOnce() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        String[] services = {"depth_anything", "depth_anything", "mmaudio"};
+        for (int i = 0; i < services.length; i++) {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:" + port + "/proxy/promot"))
+                    .header("llm_queue_request", "1")
+                    .header("X-Llm-Queue-Source-Service", services[i])
+                    .POST(HttpRequest.BodyPublishers.ofString("svc-" + i))
+                    .build();
+            HttpResponse<String> resp = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, resp.statusCode());
+        }
+        assertEquals(1, FREE_REQUESTS.get());
     }
 
     @Test
@@ -388,6 +417,19 @@ class AppTest {
         upstream.createContext("/view", exchange -> {
             byte[] response = largePayload();
             exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream responseBody = exchange.getResponseBody()) {
+                responseBody.write(response);
+            } finally {
+                exchange.close();
+            }
+        });
+        upstream.createContext("/free", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if (body.contains("\"unload_models\":true")) {
+                FREE_REQUESTS.incrementAndGet();
+            }
+            byte[] response = "{}".getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, response.length);
             try (OutputStream responseBody = exchange.getResponseBody()) {
                 responseBody.write(response);

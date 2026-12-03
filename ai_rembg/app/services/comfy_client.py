@@ -216,7 +216,11 @@ async def _enqueue_prompt(
     resp = await client.post(
         f"{base_url}/prompt",
         json=payload,
-        headers={"llm_queue_request": "1"},
+        headers={
+            "llm_queue_request": "1",
+            "X-Llm-Queue-Source-Service": settings.service_name,
+            "X-Llm-Queue-Source-Path": "/api/ai-rembg/remove-background",
+        },
     )
     _raise_for_queue_full(resp)
     resp.raise_for_status()

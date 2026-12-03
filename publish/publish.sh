@@ -9,7 +9,8 @@
 #   ./publish.sh video_analyze      # 只发布 video_analyze
 #   ./publish.sh see_through        # 只发布 see_through
 #   ./publish.sh depth_anything     # 只发布 depth_anything
-#   ./publish.sh ui_builder video_analyze see_through depth_anything # 发布多个指定服务
+#   ./publish.sh mmaudio            # 只发布 mmaudio
+#   ./publish.sh ui_builder video_analyze see_through depth_anything mmaudio # 发布多个指定服务
 #
 # 选项（环境变量）:
 #   REMOTE_PASS=xxx ./publish.sh   # 非交互模式（CI/脚本调用）
@@ -118,6 +119,8 @@ get_service_port() {
         video_analyze) echo "9001" ;;
         see_through)    echo "9004" ;;
         depth_anything) echo "9006" ;;
+        mmaudio)        echo "9007" ;;
+        thinksound)     echo "9008" ;;
         ai_rembg)       echo "9005" ;;
         *)             echo ""     ;;
     esac
@@ -223,6 +226,8 @@ publish_ui_builder()    { publish_python_service "ui_builder";    }
 publish_video_analyze() { publish_python_service "video_analyze"; }
 publish_see_through()    { publish_python_service "see_through";    }
 publish_depth_anything() { publish_python_service "depth_anything"; }
+publish_mmaudio()        { publish_python_service "mmaudio";        }
+publish_thinksound()     { publish_python_service "thinksound";     }
 publish_ai_rembg()       { publish_python_service "ai_rembg";       }
 
 # ── 健康检查 ───────────────────────────────────────────────────
@@ -234,6 +239,8 @@ health_check() {
         "video_analyze|9001|http://127.0.0.1:9001/api/video-analyze/health"
         "see_through|9004|http://127.0.0.1:9004/api/see-through/health"
         "depth_anything|9006|http://127.0.0.1:9006/api/depth-anything/health"
+        "mmaudio|9007|http://127.0.0.1:9007/api/mmaudio/health"
+        "thinksound|9008|http://127.0.0.1:9008/api/thinksound/health"
     )
     for check in "${checks[@]}"; do
         IFS='|' read -r name port url <<< "${check}"
@@ -269,7 +276,7 @@ main() {
 
     local targets=("$@")
     if [ ${#targets[@]} -eq 0 ]; then
-        targets=("ui_builder" "video_analyze" "see_through" "depth_anything")
+        targets=("ui_builder" "video_analyze" "see_through" "depth_anything" "mmaudio" "thinksound")
     fi
 
     for target in "${targets[@]}"; do
@@ -278,9 +285,11 @@ main() {
             video_analyze)  publish_video_analyze  ;;
             see_through)    publish_see_through    ;;
             depth_anything) publish_depth_anything ;;
+            mmaudio)        publish_mmaudio        ;;
+            thinksound)     publish_thinksound     ;;
             ai_rembg)       publish_ai_rembg       ;;
             *)
-                red "未知服务: ${target}（可选: ui_builder / video_analyze / see_through / depth_anything / ai_rembg）"
+                red "未知服务: ${target}（可选: ui_builder / video_analyze / see_through / depth_anything / mmaudio / thinksound / ai_rembg）"
                 exit 1
                 ;;
         esac

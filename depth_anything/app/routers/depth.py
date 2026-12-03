@@ -14,7 +14,12 @@ from fastapi.responses import JSONResponse, Response
 
 from app.config import settings
 from app.models.response import ApiResult
-from app.services.comfy_client import ComfyError, ComfyQueueFullError, generate_video_depth
+from app.services.comfy_client import (
+    ComfyError,
+    ComfyQueueFullError,
+    check_comfy_queue_available,
+    generate_video_depth,
+)
 from app.services.result_store import cleanup_by_token
 from app.services.video_preprocess import VideoPreprocessError, preprocess_video
 from app.utils.logger import log_request
@@ -56,9 +61,9 @@ def _get_preprocess_semaphore() -> asyncio.Semaphore | None:
 
 
 def _max_in_flight() -> int:
-    if settings.comfyui_concurrency <= 0 or settings.comfyui_max_queue_size <= 0:
+    if settings.comfyui_max_queue_size <= 0:
         return 0
-    return settings.comfyui_concurrency + settings.comfyui_max_queue_size
+    return max(0, settings.comfyui_concurrency) + settings.comfyui_max_queue_size
 
 
 @asynccontextmanager
@@ -144,6 +149,7 @@ async def video_depth_api(
 
     try:
         async with _request_admission(request_id, filename):
+            await check_comfy_queue_available()
             video_bytes = await video.read()
             if not video_bytes:
                 log_request(

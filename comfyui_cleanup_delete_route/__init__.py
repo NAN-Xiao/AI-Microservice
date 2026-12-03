@@ -43,6 +43,8 @@ def _safe_join_base(base_dir: str, *parts: str) -> str | None:
 _ALLOWED_CLEANUP_PREFIXES: Final[tuple[str, ...]] = (
     "seethrough/requests/",
     "depth_anything/requests/",
+    "mmaudio/requests/",
+    "thinksound/requests/",
 )
 
 

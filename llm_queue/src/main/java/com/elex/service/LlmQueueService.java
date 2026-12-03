@@ -9,9 +9,14 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -25,7 +30,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Service
 public class LlmQueueService {
+    public static final String SOURCE_SERVICE_HEADER = "X-Llm-Queue-Source-Service";
     private static final Logger log = LoggerFactory.getLogger(LlmQueueService.class);
+    private static final byte[] FREE_MEMORY_PAYLOAD =
+            "{\"unload_models\":true,\"free_memory\":true}".getBytes(StandardCharsets.UTF_8);
 
     private final BlockingQueue<QueuedHttpTask> queue;
     private final Semaphore slots;
@@ -33,6 +41,8 @@ public class LlmQueueService {
     private final PromptTaskExecutor promptTaskExecutor;
     private final LlmQueueProperties properties;
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private volatile String lastSourceService = "";
+    private volatile String activeService = "";
     private Thread worker;
 
     /**
@@ -169,6 +179,22 @@ public class LlmQueueService {
         return slots.availablePermits() == 0;
     }
 
+    public int capacity() {
+        return properties.getCapacity();
+    }
+
+    public int occupiedSlots() {
+        return properties.getCapacity() - slots.availablePermits();
+    }
+
+    public int remainingSlots() {
+        return slots.availablePermits();
+    }
+
+    public String activeService() {
+        return activeService;
+    }
+
     /**
      * 单 worker 消费循环。
      *
@@ -187,22 +213,28 @@ public class LlmQueueService {
                             properties.getCapacity());
                     continue;
                 }
+                String sourceService = extractSourceService(task.request());
+                activeService = sourceService;
                 try {
-                    log.info("queue task started targetPath={} currentQueueSize={} remainingCapacity={} occupiedSlots={} capacity={}",
+                    maybeFreeMemoryOnServiceSwitch(sourceService);
+                    log.info("queue task started sourceService={} targetPath={} currentQueueSize={} remainingCapacity={} occupiedSlots={} capacity={}",
+                            sourceService.isEmpty() ? "-" : sourceService,
                             task.request().uri().getRawPath(),
                             queue.size(),
                             queue.remainingCapacity(),
                             occupiedSlots(),
                             properties.getCapacity());
                     task.complete(forwardQueuedTask(task));
-                    log.info("queue task completed targetPath={} currentQueueSize={} remainingCapacity={} occupiedSlots={} capacity={}",
+                    log.info("queue task completed sourceService={} targetPath={} currentQueueSize={} remainingCapacity={} occupiedSlots={} capacity={}",
+                            sourceService.isEmpty() ? "-" : sourceService,
                             task.request().uri().getRawPath(),
                             queue.size(),
                             queue.remainingCapacity(),
                             occupiedSlots(),
                             properties.getCapacity());
                 } catch (Exception e) {
-                    log.warn("queue task failed targetPath={} currentQueueSize={} remainingCapacity={} occupiedSlots={} capacity={} error={}",
+                    log.warn("queue task failed sourceService={} targetPath={} currentQueueSize={} remainingCapacity={} occupiedSlots={} capacity={} error={}",
+                            sourceService.isEmpty() ? "-" : sourceService,
                             task.request().uri().getRawPath(),
                             queue.size(),
                             queue.remainingCapacity(),
@@ -210,6 +242,8 @@ public class LlmQueueService {
                             properties.getCapacity(),
                             e.getMessage());
                     task.fail(e);
+                } finally {
+                    activeService = "";
                 }
             } catch (InterruptedException e) {
                 if (!running.get()) {
@@ -227,7 +261,40 @@ public class LlmQueueService {
         return forwarder.forward(task.request());
     }
 
-    private int occupiedSlots() {
-        return properties.getCapacity() - slots.availablePermits();
+    private void maybeFreeMemoryOnServiceSwitch(String sourceService) {
+        if (!properties.isFreeMemoryOnServiceSwitch() || sourceService.isEmpty()) {
+            return;
+        }
+        String previous = lastSourceService;
+        lastSourceService = sourceService;
+        if (previous.isEmpty() || previous.equals(sourceService)) {
+            return;
+        }
+        String freePath = properties.getFreeMemoryPath();
+        if (freePath == null || freePath.isBlank()) {
+            return;
+        }
+        String normalizedPath = freePath.trim().startsWith("/") ? freePath.trim() : "/" + freePath.trim();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        QueuedHttpRequest freeRequest = QueuedHttpRequest.of(
+                HttpMethod.POST,
+                URI.create(normalizedPath),
+                headers,
+                FREE_MEMORY_PAYLOAD
+        );
+        try {
+            QueuedHttpResponse resp = forwarder.forward(freeRequest);
+            log.info("service switched {} -> {}, invoked ComfyUI {} status={}",
+                    previous, sourceService, normalizedPath, resp.statusCode());
+        } catch (Exception e) {
+            log.warn("service switched {} -> {}, failed to invoke ComfyUI {}: {}",
+                    previous, sourceService, normalizedPath, e.getMessage());
+        }
+    }
+
+    private static String extractSourceService(QueuedHttpRequest request) {
+        String value = request.headers().getFirst(SOURCE_SERVICE_HEADER);
+        return value == null ? "" : value.trim();
     }
 }

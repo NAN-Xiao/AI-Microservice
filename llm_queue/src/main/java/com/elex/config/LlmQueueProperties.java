@@ -13,13 +13,15 @@ import java.util.List;
 @ConfigurationProperties(prefix = "llm.queue")
 public class LlmQueueProperties {
     private String targetBaseUrl;
-    private int capacity = 2;
+    private int capacity = 10;
     private Duration requestTimeout = Duration.ofMinutes(15);
     private Duration upstreamTimeout = Duration.ofMinutes(15);
     private Duration historyPollInterval = Duration.ofSeconds(1);
     private int maxInMemorySize = 100 * 1024 * 1024;
     private List<String> asyncTaskPaths = List.of();
     private String historyPath = "/history";
+    private boolean freeMemoryOnServiceSwitch = true;
+    private String freeMemoryPath = "/free";
 
     public String getTargetBaseUrl() {
         return targetBaseUrl;
@@ -83,6 +85,22 @@ public class LlmQueueProperties {
 
     public void setHistoryPath(String historyPath) {
         this.historyPath = historyPath;
+    }
+
+    public boolean isFreeMemoryOnServiceSwitch() {
+        return freeMemoryOnServiceSwitch;
+    }
+
+    public void setFreeMemoryOnServiceSwitch(boolean freeMemoryOnServiceSwitch) {
+        this.freeMemoryOnServiceSwitch = freeMemoryOnServiceSwitch;
+    }
+
+    public String getFreeMemoryPath() {
+        return freeMemoryPath;
+    }
+
+    public void setFreeMemoryPath(String freeMemoryPath) {
+        this.freeMemoryPath = freeMemoryPath;
     }
 
     /**

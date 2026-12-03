@@ -4,7 +4,7 @@ server:
 llm:
   queue:
     target-base-url: http://127.0.0.1:8188
-    capacity: 2
+    capacity: 10
     request-timeout: 15m
     upstream-timeout: 15m
     history-poll-interval: 1s
@@ -13,3 +13,5 @@ llm:
       - /prompt
       - /promot
     history-path: /history
+    free-memory-on-service-switch: true
+    free-memory-path: /free
