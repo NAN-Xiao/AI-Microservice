@@ -1,0 +1,46 @@
+server:
+  host: 0.0.0.0
+  port: 9008
+  debug: false
+  log_to_file: true
+
+service:
+  name: thinksound
+
+comfyui:
+  base_url: http://10.1.5.194:8080/proxy
+  timeout_seconds: 900
+  poll_interval_seconds: 1
+  concurrency: 0
+  max_queue_size: 10
+  workflow_path: resources/workflow.json
+  workflow_input_node_id: "91"
+  workflow_input_field: video
+  workflow_sampler_node_id: "116"
+  workflow_save_node_id: "97"
+  client_id: ""
+
+llm:
+  enabled: true
+  api_url: https://key.elex-tech.com/v1
+  api_key: sk-27dVDSgr8r01tDgcS2bIzvVvaixkG7YF7UWqzOUipWgNA2qO
+  model: qwen3.8-max
+  timeout_seconds: 60
+
+video:
+  max_duration_seconds: 30.0
+  max_dimension: 1280
+  max_fps: 30.0
+  crf: 23
+  preset: veryfast
+  preprocess_concurrency: 2
+  preprocess_timeout_seconds: 180
+
+nacos:
+  enabled: "true"
+  server_addr: 127.0.0.1:8848
+  service_name: thinksound-service
+  namespace: ""
+  group: DEFAULT_GROUP
+  username: nacos
+  password: nacos

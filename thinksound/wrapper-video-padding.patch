@@ -1,0 +1,13 @@
+diff --git a/nodes.py b/nodes.py
+index 7d560f1..f11a9a9 100644
+--- a/nodes.py
++++ b/nodes.py
+@@ -346,7 +346,7 @@ def enhanced_process_video_tensor(video_tensor: torch.Tensor, duration_sec: floa
+         
+         # Apply transforms with error handling
+         try:
+-            clip_frames = torch.stack([clip_transform(frame) for frame in clip_frames])
++            clip_frames = clip_transform(clip_frames)
+         except Exception as e:
+             log.error(f"CLIP transform failed: {e}")
+             # Fallback: simple resize

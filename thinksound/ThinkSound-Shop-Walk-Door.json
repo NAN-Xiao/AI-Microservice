@@ -1,0 +1,1198 @@
+{
+  "id": "f3a1d6b5-937d-4cbc-922a-7badc1e4735f",
+  "revision": 0,
+  "last_node_id": 156,
+  "last_link_id": 26,
+  "nodes": [
+    {
+      "id": 91,
+      "type": "VHS_LoadVideo",
+      "pos": [
+        15,
+        45
+      ],
+      "size": [
+        417.6617736816406,
+        854.2156982421875
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "meta_batch",
+          "shape": 7,
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            2,
+            8,
+            15
+          ]
+        },
+        {
+          "name": "frame_count",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": []
+        },
+        {
+          "name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "slot_index": 3,
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_LoadVideo",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "7236c5dff09e64dcf8d5946f93d4d7fc4f1a6147",
+        "ue_properties": {
+          "version": "7.8",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": {
+        "video": "n8ntestocAGAf3CDAApFAhKutEVVHEGLBDE4jegl61gRU.mp4",
+        "force_rate": 25,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "None",
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {
+            "filename": "n8ntestocAGAf3CDAApFAhKutEVVHEGLBDE4jegl61gRU.mp4",
+            "type": "input",
+            "format": "video/mp4",
+            "force_rate": 25,
+            "frame_load_cap": 0,
+            "skip_first_frames": 0,
+            "select_every_nth": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 135,
+      "type": "ThinkSoundModelLoader",
+      "pos": [
+        485,
+        -220
+      ],
+      "size": [
+        357.58026123046875,
+        112
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "thinksound_model",
+          "type": "THINKSOUND_MODEL",
+          "links": [
+            6,
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundModelLoader",
+        "ue_properties": {
+          "version": "7.8",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "thinksound_light.ckpt",
+        "fp32",
+        "auto"
+      ]
+    },
+    {
+      "id": 136,
+      "type": "ThinkSoundFeatureUtilsLoader",
+      "pos": [
+        900,
+        -220
+      ],
+      "size": [
+        363.5527648925781,
+        138
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "feature_utils",
+          "type": "THINKSOUND_FEATUREUTILS",
+          "links": [
+            7,
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundFeatureUtilsLoader",
+        "ue_properties": {
+          "version": "7.8",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "vae.ckpt",
+        "synchformer_state_dict.pth",
+        "fp32",
+        true
+      ]
+    },
+    {
+      "id": 105,
+      "type": "VHS_VideoInfo",
+      "pos": [
+        35,
+        950
+      ],
+      "size": [
+        262,
+        206
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "source_fps🟨",
+          "type": "FLOAT",
+          "links": []
+        },
+        {
+          "name": "source_frame_count🟨",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "source_duration🟨",
+          "type": "FLOAT",
+          "links": []
+        },
+        {
+          "name": "source_width🟨",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "source_height🟨",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "loaded_fps🟦",
+          "type": "FLOAT",
+          "slot_index": 5,
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "loaded_frame_count🟦",
+          "type": "INT",
+          "slot_index": 6,
+          "links": []
+        },
+        {
+          "name": "loaded_duration🟦",
+          "type": "FLOAT",
+          "slot_index": 7,
+          "links": [
+            9,
+            16
+          ]
+        },
+        {
+          "name": "loaded_width🟦",
+          "type": "INT",
+          "links": []
+        },
+        {
+          "name": "loaded_height🟦",
+          "type": "INT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_VideoInfo",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "7236c5dff09e64dcf8d5946f93d4d7fc4f1a6147",
+        "ue_properties": {
+          "version": "7.8",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": {}
+    },
+    {
+      "id": 153,
+      "type": "PrimitiveStringMultiline",
+      "title": "脚步 · 声音概述（英文）",
+      "pos": [
+        420,
+        60
+      ],
+      "size": [
+        420,
+        145
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "A woman walking on hard pavement. The prominent sound is a series of clearly audible close footsteps."
+      ],
+      "color": "#234",
+      "bgcolor": "#345"
+    },
+    {
+      "id": 154,
+      "type": "PrimitiveStringMultiline",
+      "title": "脚步 · 动作细节（英文）",
+      "pos": [
+        420,
+        230
+      ],
+      "size": [
+        420,
+        145
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "Right from the start, repeated shoe soles tap and scuff against the hard sidewalk as she walks away. Each audible footfall has a short heel tap and a softer sole scrape. After the cut, footsteps continue across the shop threshold."
+      ],
+      "color": "#234",
+      "bgcolor": "#345"
+    },
+    {
+      "id": 155,
+      "type": "PrimitiveStringMultiline",
+      "title": "店门 · 声音概述（英文）",
+      "pos": [
+        420,
+        550
+      ],
+      "size": [
+        420,
+        145
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            17
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "Close shoe taps on a paved sidewalk, soft scuffs, then a shop door latch clicking."
+      ],
+      "color": "#234",
+      "bgcolor": "#345"
+    },
+    {
+      "id": 156,
+      "type": "PrimitiveStringMultiline",
+      "title": "店门 · 动作细节（英文）",
+      "pos": [
+        420,
+        730
+      ],
+      "size": [
+        420,
+        145
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            18
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "Each foot landing makes a short dry tap on the pavement, with a faint scrape as the shoe lifts. Quiet city air between steps. As the glass shop door swings open, a small metal latch clicks and the footsteps cross the threshold."
+      ],
+      "color": "#234",
+      "bgcolor": "#345"
+    },
+    {
+      "id": 116,
+      "type": "ThinkSoundSampler",
+      "pos": [
+        900,
+        60
+      ],
+      "size": [
+        409.6368713378906,
+        492.2418518066406
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "thinksound_model",
+          "type": "THINKSOUND_MODEL",
+          "link": 6
+        },
+        {
+          "name": "feature_utils",
+          "type": "THINKSOUND_FEATUREUTILS",
+          "link": 7
+        },
+        {
+          "name": "video",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 8
+        },
+        {
+          "name": "duration",
+          "type": "FLOAT",
+          "widget": {
+            "name": "duration"
+          },
+          "link": 9
+        },
+        {
+          "name": "caption",
+          "type": "STRING",
+          "widget": {
+            "name": "caption"
+          },
+          "link": 10
+        },
+        {
+          "name": "cot_description",
+          "type": "STRING",
+          "widget": {
+            "name": "cot_description"
+          },
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            21,
+            23
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundSampler",
+        "ue_properties": {
+          "version": "7.8",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        5,
+        35,
+        6,
+        20261202,
+        "fixed",
+        "A woman walking on hard pavement. The prominent sound is a series of clearly audible close footsteps.",
+        "Right from the start, repeated shoe soles tap and scuff against the hard sidewalk as she walks away. Each audible footfall has a short heel tap and a softer sole scrape. After the cut, footsteps continue across the shop threshold.",
+        true,
+        "balanced"
+      ],
+      "title": "街道 · 运动鞋落地"
+    },
+    {
+      "id": 146,
+      "type": "ThinkSoundSampler",
+      "pos": [
+        900,
+        560
+      ],
+      "size": [
+        409.6368713378906,
+        492.2418518066406
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "thinksound_model",
+          "type": "THINKSOUND_MODEL",
+          "link": 13
+        },
+        {
+          "name": "feature_utils",
+          "type": "THINKSOUND_FEATUREUTILS",
+          "link": 14
+        },
+        {
+          "name": "video",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 15
+        },
+        {
+          "name": "duration",
+          "type": "FLOAT",
+          "widget": {
+            "name": "duration"
+          },
+          "link": 16
+        },
+        {
+          "name": "caption",
+          "type": "STRING",
+          "widget": {
+            "name": "caption"
+          },
+          "link": 17
+        },
+        {
+          "name": "cot_description",
+          "type": "STRING",
+          "widget": {
+            "name": "cot_description"
+          },
+          "link": 18
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            22
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundSampler",
+        "ue_properties": {
+          "version": "7.8",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        5,
+        35,
+        6,
+        537904462991544,
+        "fixed",
+        "Close shoe taps on a paved sidewalk, soft scuffs, then a shop door latch clicking.",
+        "Each foot landing makes a short dry tap on the pavement, with a faint scrape as the shoe lifts. Quiet city air between steps. As the glass shop door swings open, a small metal latch clicks and the footsteps cross the threshold.",
+        true,
+        "balanced"
+      ],
+      "title": "店门 · 轻推开门"
+    },
+    {
+      "id": 148,
+      "type": "TrimAudioDuration",
+      "title": "保留街道脚步 · 0–2.56 秒",
+      "pos": [
+        1400,
+        70
+      ],
+      "size": [
+        310,
+        105
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 21
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            19
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TrimAudioDuration"
+      },
+      "widgets_values": [
+        0,
+        2.56
+      ]
+    },
+    {
+      "id": 149,
+      "type": "TrimAudioDuration",
+      "title": "开门声提前 0.32 秒",
+      "pos": [
+        1400,
+        500
+      ],
+      "size": [
+        310,
+        105
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 22
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            26
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TrimAudioDuration"
+      },
+      "widgets_values": [
+        2.88,
+        1.48
+      ]
+    },
+    {
+      "id": 150,
+      "type": "TrimAudioDuration",
+      "title": "跨出门槛 · 最后两步",
+      "pos": [
+        1400,
+        740
+      ],
+      "size": [
+        310,
+        105
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            25
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TrimAudioDuration"
+      },
+      "widgets_values": [
+        4.04,
+        0.96
+      ]
+    },
+    {
+      "id": 152,
+      "type": "AudioAdjustVolume",
+      "title": "门锁音量",
+      "pos": [
+        1645,
+        540
+      ],
+      "size": [
+        240,
+        85
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 26
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            20
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AudioAdjustVolume"
+      },
+      "widgets_values": [
+        -5
+      ]
+    },
+    {
+      "id": 147,
+      "type": "AudioConcat",
+      "title": "按镜头顺序接音轨",
+      "pos": [
+        1790,
+        280
+      ],
+      "size": [
+        265,
+        110
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio1",
+          "type": "AUDIO",
+          "link": 19
+        },
+        {
+          "name": "audio2",
+          "type": "AUDIO",
+          "link": 20
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            24
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AudioConcat"
+      },
+      "widgets_values": [
+        "after"
+      ]
+    },
+    {
+      "id": 151,
+      "type": "AudioConcat",
+      "title": "接上跨门槛的脚步",
+      "pos": [
+        2130,
+        280
+      ],
+      "size": [
+        280,
+        100
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio1",
+          "type": "AUDIO",
+          "link": 24
+        },
+        {
+          "name": "audio2",
+          "type": "AUDIO",
+          "link": 25
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            3,
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AudioConcat"
+      },
+      "widgets_values": [
+        "after"
+      ]
+    },
+    {
+      "id": 137,
+      "type": "CreateVideo",
+      "pos": [
+        2480,
+        420
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 3
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "fps": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        30,
+        8
+      ]
+    },
+    {
+      "id": 138,
+      "type": "PreviewAudio",
+      "pos": [
+        2480,
+        225
+      ],
+      "size": [
+        270,
+        88
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 97,
+      "type": "SaveVideo",
+      "pos": [
+        2800,
+        420
+      ],
+      "size": [
+        270,
+        130
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveVideo",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "thinksound/shop_foley_synced/result",
+        "mp4",
+        "h264",
+        "auto"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      91,
+      3,
+      105,
+      0,
+      "VHS_VIDEOINFO"
+    ],
+    [
+      2,
+      91,
+      0,
+      137,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      151,
+      0,
+      137,
+      1,
+      "AUDIO"
+    ],
+    [
+      4,
+      105,
+      5,
+      137,
+      2,
+      "FLOAT"
+    ],
+    [
+      5,
+      151,
+      0,
+      138,
+      0,
+      "AUDIO"
+    ],
+    [
+      6,
+      135,
+      0,
+      116,
+      0,
+      "THINKSOUND_MODEL"
+    ],
+    [
+      7,
+      136,
+      0,
+      116,
+      1,
+      "THINKSOUND_FEATUREUTILS"
+    ],
+    [
+      8,
+      91,
+      0,
+      116,
+      2,
+      "IMAGE"
+    ],
+    [
+      9,
+      105,
+      7,
+      116,
+      3,
+      "FLOAT"
+    ],
+    [
+      10,
+      153,
+      0,
+      116,
+      4,
+      "STRING"
+    ],
+    [
+      11,
+      154,
+      0,
+      116,
+      5,
+      "STRING"
+    ],
+    [
+      12,
+      137,
+      0,
+      97,
+      0,
+      "VIDEO"
+    ],
+    [
+      13,
+      135,
+      0,
+      146,
+      0,
+      "THINKSOUND_MODEL"
+    ],
+    [
+      14,
+      136,
+      0,
+      146,
+      1,
+      "THINKSOUND_FEATUREUTILS"
+    ],
+    [
+      15,
+      91,
+      0,
+      146,
+      2,
+      "IMAGE"
+    ],
+    [
+      16,
+      105,
+      7,
+      146,
+      3,
+      "FLOAT"
+    ],
+    [
+      17,
+      155,
+      0,
+      146,
+      4,
+      "STRING"
+    ],
+    [
+      18,
+      156,
+      0,
+      146,
+      5,
+      "STRING"
+    ],
+    [
+      19,
+      148,
+      0,
+      147,
+      0,
+      "AUDIO"
+    ],
+    [
+      20,
+      152,
+      0,
+      147,
+      1,
+      "AUDIO"
+    ],
+    [
+      21,
+      116,
+      0,
+      148,
+      0,
+      "AUDIO"
+    ],
+    [
+      22,
+      146,
+      0,
+      149,
+      0,
+      "AUDIO"
+    ],
+    [
+      23,
+      116,
+      0,
+      150,
+      0,
+      "AUDIO"
+    ],
+    [
+      24,
+      147,
+      0,
+      151,
+      0,
+      "AUDIO"
+    ],
+    [
+      25,
+      150,
+      0,
+      151,
+      1,
+      "AUDIO"
+    ],
+    [
+      26,
+      149,
+      0,
+      152,
+      0,
+      "AUDIO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.58,
+      "offset": [
+        60,
+        80
+      ]
+    },
+    "ue_links": [],
+    "frontendVersion": "1.48.7",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true,
+    "links_added_by_ue": [],
+    "groupNodes": {}
+  },
+  "version": 0.4,
+  "seed_widgets": {
+    "116": 3
+  }
+}

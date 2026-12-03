@@ -1,0 +1,191 @@
+diff --git a/nodes.py b/nodes.py
+--- a/nodes.py
++++ b/nodes.py
+@@ -266,7 +266,7 @@
+ 
+     return video_padded
+ 
+-def enhanced_process_video_tensor(video_tensor: torch.Tensor, duration_sec: float) -> Tuple[torch.Tensor, torch.Tensor, float]:
++def enhanced_process_video_tensor(video_tensor: torch.Tensor, duration_sec: float, clip_processor=None) -> Tuple[torch.Tensor, torch.Tensor, float]:
+     """Enhanced video processing with intelligent frame handling"""
+     
+     # Validate input
+@@ -345,13 +345,21 @@
+         sync_frames = sync_frames.permute(0, 3, 1, 2)
+         
+         # Apply transforms with error handling
+-        try:
+-            clip_frames = torch.stack([clip_transform(frame) for frame in clip_frames])
+-        except Exception as e:
+-            log.error(f"CLIP transform failed: {e}")
+-            # Fallback: simple resize
+-            clip_frames = F.interpolate(clip_frames, size=(_CLIP_SIZE, _CLIP_SIZE), mode='bilinear')
+-        
++        if clip_processor is not None:
++            batches = []
++            for batch in clip_frames.split(4):
++                rgb = batch.clamp(0, 1).mul(255).round().to(torch.uint8)
++                pixels = clip_processor(images=enhanced_pad_to_square(rgb), return_tensors="pt")["pixel_values"]
++                batches.append(pixels)
++            clip_frames = torch.cat(batches)
++        else:
++            try:
++                clip_frames = clip_transform(clip_frames)
++            except Exception as e:
++                log.error(f"CLIP transform failed: {e}")
++                # Fallback: simple resize
++                clip_frames = F.interpolate(clip_frames, size=(_CLIP_SIZE, _CLIP_SIZE), mode='bilinear')
++
+         try:
+             sync_frames = torch.stack([sync_transform(frame) for frame in sync_frames])
+         except Exception as e:
+@@ -746,6 +754,8 @@
+                 "video": ("IMAGE", {
+                     "tooltip": "Input video frames for video-to-audio generation (optional)"
+                 }),
++                "foley_by_shot": ("BOOLEAN", {"default": False,
++                    "tooltip": "Detect hard cuts and keep motion timing. Separate per-shot prompts with a blank line, or use one paragraph for all shots."}),
+             },
+         }
+ 
+@@ -755,7 +765,100 @@
+     CATEGORY = "ThinkSound"
+ 
+     def generate_audio(self, thinksound_model, feature_utils, duration, steps, cfg_scale, seed, 
+-                      caption, cot_description, force_offload, performance_mode="balanced", video=None):
++                      caption, cot_description, force_offload, performance_mode="balanced", video=None, foley_by_shot=False):
++        import math
++        if foley_by_shot and video is not None:
++            return self._generate_foley_by_shot(thinksound_model, feature_utils, video, duration, steps,
++                                                cfg_scale, seed, caption, cot_description, force_offload, performance_mode)
++        if video is None or duration <= 8.0:
++            return self._generate_clip(thinksound_model, feature_utils, duration, steps, cfg_scale, seed,
++                                       caption, cot_description, force_offload, performance_mode, video)
++        parts = math.ceil(duration / 8.0)
++        total_frames = video.shape[0]
++        audio_parts = []
++        for i in range(parts):
++            first = round(total_frames * i / parts)
++            last = round(total_frames * (i + 1) / parts)
++            segment_duration = duration * (last - first) / total_frames
++            log.info("ThinkSound video segment %s/%s, frames %s-%s", i + 1, parts, first, last)
++            (result,) = self._generate_clip(
++                thinksound_model, feature_utils, segment_duration, steps, cfg_scale, (seed + i) % 2**64,
++                caption, cot_description, force_offload and i + 1 == parts, performance_mode, video[first:last])
++            rate = result["sample_rate"]
++            start_sample = round(rate * duration * first / total_frames)
++            end_sample = round(rate * duration * last / total_frames)
++            count = end_sample - start_sample
++            wave = result["waveform"][..., :count].cpu()
++            audio_parts.append(F.pad(wave, (0, count - wave.shape[-1])))
++        return ({"waveform": torch.cat(audio_parts, dim=-1), "sample_rate": rate},)
++
++    @staticmethod
++    def _shot_boundaries(video, duration):
++        # Detect hard cuts on small thumbnails. Ignore flashes and keep at least one second per shot.
++        thumbs = torch.cat([F.adaptive_avg_pool2d(frames.permute(0, 3, 1, 2).float(), (24, 24))
++                            for frames in video.split(16)])
++        changes = (thumbs[1:] - thumbs[:-1]).abs().mean(dim=(1, 2, 3))
++        indices = (changes > 0.20).nonzero(as_tuple=True)[0].add(1).tolist()
++        min_frames = max(1, round(len(video) / duration))
++        boundaries = [0]
++        for frame in indices:
++            if frame - boundaries[-1] >= min_frames and len(video) - frame >= min_frames:
++                # A flash returns to the previous image on the next frame.
++                after = thumbs[min(frame + 1, len(video) - 1)]
++                before = thumbs[max(frame - 2, 0):frame]
++                if (before - after).abs().mean(dim=(1, 2, 3)).min().item() > 0.15:
++                    boundaries.append(frame)
++        return boundaries + [len(video)]
++
++    def _generate_foley_by_shot(self, model, features, video, duration, steps, cfg, seed, caption, detail,
++                                offload, performance_mode):
++        import math
++        import re
++
++        bounds = self._shot_boundaries(video, duration)
++        count = len(bounds) - 1
++        def prompts(text):
++            paragraphs = re.split(r"\n\s*\n", text.strip())
++            if len(paragraphs) == count:
++                return paragraphs
++            if len(paragraphs) == 1 or count == 1:
++                return [" ".join(paragraphs)] * count
++            raise ValueError(f"Detected {count} shots. Use one shared prompt or {count} paragraphs separated by blank lines.")
++
++        captions, details = prompts(caption), prompts(detail)
++        log.info("ThinkSound Foley shot boundaries (frames): %s", bounds)
++        waves = []
++        for shot, (start, end) in enumerate(zip(bounds, bounds[1:])):
++            parts = max(1, math.ceil(duration * (end - start) / len(video) / 8))
++            for part in range(parts):
++                first = start + round((end - start) * part / parts)
++                last = start + round((end - start) * (part + 1) / parts)
++                if first == last:
++                    continue
++                frames = video[first:last]
++                seconds = duration * len(frames) / len(video)
++                # A short shot needs a longer motion context. Retain the first pass at its original speed.
++                repeats = max(1, min(math.ceil(6 / seconds), math.floor(8 / seconds))) if seconds < 4 else 1
++                if repeats > 1:
++                    frames = frames.repeat(repeats, 1, 1, 1)
++                is_last = last == len(video)
++                result, = self._generate_clip(model, features, seconds * repeats, steps, cfg, (seed + part) % 2**64,
++                                              captions[shot], details[shot], offload and is_last, performance_mode,
++                                              frames, motion_foley=True)
++                rate = result["sample_rate"]
++                samples = round(rate * duration * last / len(video)) - round(rate * duration * first / len(video))
++                wave = result["waveform"][..., :samples].cpu()
++                wave = F.pad(wave, (0, samples - wave.shape[-1]))
++                fade = min(round(0.004 * rate), samples // 2)
++                if fade:
++                    ramp = torch.linspace(0, 1, fade, dtype=wave.dtype)
++                    wave[..., :fade] *= ramp
++                    wave[..., -fade:] *= ramp.flip(0)
++                waves.append(wave)
++        return ({"waveform": torch.cat(waves, dim=-1), "sample_rate": rate},)
++
++    def _generate_clip(self, thinksound_model, feature_utils, duration, steps, cfg_scale, seed, 
++                      caption, cot_description, force_offload, performance_mode="balanced", video=None, motion_foley=False):
+         if not THINKSOUND_AVAILABLE:
+             raise ImportError(
+                 "ThinkSound source code is not installed. " 
+@@ -793,7 +896,8 @@
+             try:
+                 log.info(f"🎬 Processing input video: {video.shape}")
+                 video_tensor = video.cpu()  # Move to CPU for processing
+-                clip_frames, sync_frames, actual_duration = enhanced_process_video_tensor(video_tensor, duration)
++                clip_frames, sync_frames, actual_duration = enhanced_process_video_tensor(
++                    video_tensor, duration, feature_utils.clip_processor if motion_foley else None)
+                 
+                 if actual_duration != duration:
+                     log.info(f"📏 Duration adjusted: {duration:.2f}s → {actual_duration:.2f}s")
+@@ -949,6 +1053,12 @@
+             generation_start = time.time()
+             
+             cond_inputs = thinksound_model.get_conditioning_inputs(conditioning)
++            if motion_foley:
++                if not video_exist.all():
++                    raise RuntimeError("ThinkSound Foley requires valid video features for synchronization.")
++                # Use the learned no-scene embedding for sound selection. Keep the encoded motion and both texts.
++                clip = cond_inputs["clip_f"]
++                cond_inputs["clip_f"] = thinksound_model.model.model.empty_clip_feat.to(clip).expand_as(clip)
+             noise = torch.randn([1, thinksound_model.io_channels, latent_seq_len], device=device)
+             
+             with torch.amp.autocast(device_type=device.type):
+diff --git a/thinksound/data/v2a_utils/feature_utils_224.py b/thinksound/data/v2a_utils/feature_utils_224.py
+--- a/thinksound/data/v2a_utils/feature_utils_224.py
++++ b/thinksound/data/v2a_utils/feature_utils_224.py
+@@ -199,9 +199,10 @@
+         x = rearrange(x, 'b t c h w -> (b t) c h w')
+         outputs = []
+         if batch_size < 0:
+-            batch_size = b * t
++            batch_size = min(b * t, 8)
+         for i in range(0, b * t, batch_size):
+-            outputs.append(self.clip_model.get_image_features(x[i:i + batch_size]))
++            features = self.clip_model.get_image_features(x[i:i + batch_size])
++            outputs.append(features if isinstance(features, torch.Tensor) else features.pooler_output)
+         x = torch.cat(outputs, dim=0)
+         # x = self.clip_model.encode_image(x, normalize=True)
+         x = rearrange(x, '(b t) d -> b t d', b=b)

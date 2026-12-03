@@ -1,0 +1,543 @@
+{
+  "id": "625a65c3-29ed-4a64-9440-e051a91ff17d",
+  "revision": 0,
+  "last_node_id": 138,
+  "last_link_id": 242,
+  "nodes": [
+    {
+      "id": 91,
+      "type": "VHS_LoadVideo",
+      "pos": [
+        1775.9517822265625,
+        125.6794204711914
+      ],
+      "size": [
+        417.6617736816406,
+        562.5970642089844
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "meta_batch",
+          "shape": 7,
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            222,
+            238
+          ]
+        },
+        {
+          "name": "frame_count",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": null
+        },
+        {
+          "name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "slot_index": 3,
+          "links": [
+            172
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_LoadVideo",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "7236c5dff09e64dcf8d5946f93d4d7fc4f1a6147",
+        "widget_ue_connectable": {}
+      },
+      "widgets_values": {
+        "video": "00cb5464426850d5_17.mp4",
+        "force_rate": 25,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "None",
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {
+            "filename": "verify.mp4",
+            "type": "input",
+            "format": "video/mp4",
+            "force_rate": 25,
+            "frame_load_cap": 0,
+            "skip_first_frames": 0,
+            "select_every_nth": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 135,
+      "type": "ThinkSoundModelLoader",
+      "pos": [
+        2256.131591796875,
+        45.251731872558594
+      ],
+      "size": [
+        357.58026123046875,
+        112
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "thinksound_model",
+          "type": "THINKSOUND_MODEL",
+          "links": [
+            236
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundModelLoader",
+        "widget_ue_connectable": {}
+      },
+      "widgets_values": [
+        "thinksound_light.ckpt",
+        "fp32",
+        "auto"
+      ]
+    },
+    {
+      "id": 136,
+      "type": "ThinkSoundFeatureUtilsLoader",
+      "pos": [
+        2256.131591796875,
+        176.2966766357422
+      ],
+      "size": [
+        363.5527648925781,
+        138
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "feature_utils",
+          "type": "THINKSOUND_FEATUREUTILS",
+          "links": [
+            237
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundFeatureUtilsLoader",
+        "widget_ue_connectable": {}
+      },
+      "widgets_values": [
+        "vae.ckpt",
+        "synchformer_state_dict.pth",
+        "fp32",
+        true
+      ]
+    },
+    {
+      "id": 105,
+      "type": "VHS_VideoInfo",
+      "pos": [
+        2429.791015625,
+        423.6101379394531
+      ],
+      "size": [
+        262,
+        206
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "link": 172
+        }
+      ],
+      "outputs": [
+        {
+          "name": "source_fps🟨",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "source_frame_count🟨",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "source_duration🟨",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "source_width🟨",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "source_height🟨",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "loaded_fps🟦",
+          "type": "FLOAT",
+          "slot_index": 5,
+          "links": [
+            239
+          ]
+        },
+        {
+          "name": "loaded_frame_count🟦",
+          "type": "INT",
+          "slot_index": 6,
+          "links": null
+        },
+        {
+          "name": "loaded_duration🟦",
+          "type": "FLOAT",
+          "slot_index": 7,
+          "links": [
+            225
+          ]
+        },
+        {
+          "name": "loaded_width🟦",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "loaded_height🟦",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_VideoInfo",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "7236c5dff09e64dcf8d5946f93d4d7fc4f1a6147",
+        "widget_ue_connectable": {}
+      },
+      "widgets_values": {}
+    },
+    {
+      "id": 116,
+      "type": "ThinkSoundSampler",
+      "pos": [
+        2684.655029296875,
+        102.49946594238281
+      ],
+      "size": [
+        409.6368713378906,
+        492.2418518066406
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "thinksound_model",
+          "type": "THINKSOUND_MODEL",
+          "link": 236
+        },
+        {
+          "name": "feature_utils",
+          "type": "THINKSOUND_FEATUREUTILS",
+          "link": 237
+        },
+        {
+          "name": "video",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 222
+        },
+        {
+          "name": "duration",
+          "type": "FLOAT",
+          "widget": {
+            "name": "duration"
+          },
+          "link": 225
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            240,
+            241
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ThinkSoundSampler",
+        "widget_ue_connectable": {}
+      },
+      "widgets_values": [
+        10,
+        35,
+        6,
+        537904462991544,
+        "fixed",
+        "Natural sounds of the scene",
+        "Synchronize audible foreground sound effects with visible movements and impacts. Include continuous, subtle environmental ambience.",
+        true,
+        "balanced"
+      ]
+    },
+    {
+      "id": 137,
+      "type": "CreateVideo",
+      "pos": [
+        3160,
+        255
+      ],
+      "size": [
+        270,
+        102
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 238
+        },
+        {
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 240
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 239
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            242
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        30,
+        8
+      ]
+    },
+    {
+      "id": 97,
+      "type": "SaveVideo",
+      "pos": [
+        3480,
+        255
+      ],
+      "size": [
+        270,
+        130
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 242
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "properties": {},
+      "widgets_values": [
+        "thinksound/requests/default/result",
+        "mp4",
+        "h264",
+        "auto"
+      ]
+    },
+    {
+      "id": 138,
+      "type": "PreviewAudio",
+      "pos": [
+        3160,
+        60
+      ],
+      "size": [
+        270,
+        88
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 241
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio"
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [
+      172,
+      91,
+      3,
+      105,
+      0,
+      "VHS_VIDEOINFO"
+    ],
+    [
+      236,
+      135,
+      0,
+      116,
+      0,
+      "THINKSOUND_MODEL"
+    ],
+    [
+      237,
+      136,
+      0,
+      116,
+      1,
+      "THINKSOUND_FEATUREUTILS"
+    ],
+    [
+      222,
+      91,
+      0,
+      116,
+      2,
+      "IMAGE"
+    ],
+    [
+      225,
+      105,
+      7,
+      116,
+      3,
+      "FLOAT"
+    ],
+    [
+      238,
+      91,
+      0,
+      137,
+      0,
+      "IMAGE"
+    ],
+    [
+      239,
+      105,
+      5,
+      137,
+      2,
+      "FLOAT"
+    ],
+    [
+      240,
+      116,
+      0,
+      137,
+      1,
+      "AUDIO"
+    ],
+    [
+      241,
+      116,
+      0,
+      138,
+      0,
+      "AUDIO"
+    ],
+    [
+      242,
+      137,
+      0,
+      97,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8769226950000008,
+      "offset": [
+        -1371.2907858581623,
+        157.46913746868347
+      ]
+    },
+    "ue_links": [],
+    "frontendVersion": "1.48.7",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true,
+    "links_added_by_ue": [],
+    "groupNodes": {}
+  },
+  "version": 0.4
+}

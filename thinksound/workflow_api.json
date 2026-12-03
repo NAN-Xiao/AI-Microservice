@@ -1,0 +1,109 @@
+{
+  "91": {
+    "inputs": {
+      "video": "input.mp4",
+      "force_rate": 25,
+      "custom_width": 0,
+      "custom_height": 0,
+      "frame_load_cap": 0,
+      "skip_first_frames": 0,
+      "select_every_nth": 1,
+      "format": "None"
+    },
+    "class_type": "VHS_LoadVideo"
+  },
+  "97": {
+    "inputs": {
+      "filename_prefix": "thinksound/requests/default/result",
+      "format": "mp4",
+      "codec": "h264",
+      "codec.encoding": "auto",
+      "video": [
+        "137",
+        0
+      ]
+    },
+    "class_type": "SaveVideo"
+  },
+  "105": {
+    "inputs": {
+      "video_info": [
+        "91",
+        3
+      ]
+    },
+    "class_type": "VHS_VideoInfo"
+  },
+  "116": {
+    "inputs": {
+      "duration": [
+        "105",
+        7
+      ],
+      "steps": 35,
+      "cfg_scale": 6,
+      "seed": 537904462991544,
+      "caption": "Natural sounds of the scene",
+      "cot_description": "Synchronize audible foreground sound effects with visible movements and impacts. Include continuous, subtle environmental ambience.",
+      "force_offload": true,
+      "performance_mode": "balanced",
+      "thinksound_model": [
+        "135",
+        0
+      ],
+      "feature_utils": [
+        "136",
+        0
+      ],
+      "video": [
+        "91",
+        0
+      ]
+    },
+    "class_type": "ThinkSoundSampler"
+  },
+  "135": {
+    "inputs": {
+      "thinksound_model": "thinksound_light.ckpt",
+      "precision": "fp32",
+      "offload_device": "auto"
+    },
+    "class_type": "ThinkSoundModelLoader"
+  },
+  "136": {
+    "inputs": {
+      "vae_model": "vae.ckpt",
+      "synchformer_model": "synchformer_state_dict.pth",
+      "precision": "fp32",
+      "enable_offload": true
+    },
+    "class_type": "ThinkSoundFeatureUtilsLoader"
+  },
+  "137": {
+    "inputs": {
+      "fps": [
+        "105",
+        5
+      ],
+      "bit_depth": 8,
+      "images": [
+        "91",
+        0
+      ],
+      "audio": [
+        "116",
+        0
+      ]
+    },
+    "class_type": "CreateVideo"
+  },
+  "138": {
+    "inputs": {
+      "audio": [
+        "116",
+        0
+      ]
+    },
+    "class_type": "PreviewAudio"
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "91": {
+    "inputs": {
+      "video": "input.mp4",
+      "force_rate": 25,
+      "custom_width": 0,
+      "custom_height": 0,
+      "frame_load_cap": 0,
+      "skip_first_frames": 0,
+      "select_every_nth": 1,
+      "format": "None"
+    },
+    "class_type": "VHS_LoadVideo",
+    "_meta": {
+      "title": "加载视频"
+    }
+  },
+  "97": {
+    "inputs": {
+      "filename_prefix": "thinksound/requests/default/result",
+      "format": "mp4",
+      "codec": "h264",
+      "codec.encoding": "auto",
+      "video": [
+        "137",
+        0
+      ]
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "保存视频"
+    }
+  },
+  "105": {
+    "inputs": {
+      "video_info": [
+        "91",
+        3
+      ]
+    },
+    "class_type": "VHS_VideoInfo",
+    "_meta": {
+      "title": "视频信息"
+    }
+  },
+  "116": {
+    "inputs": {
+      "duration": [
+        "105",
+        7
+      ],
+      "steps": 30,
+      "cfg_scale": 6.0,
+      "seed": 123,
+      "caption": "Natural sounds of the scene",
+      "cot_description": "Synchronize audible foreground sound effects with visible movements and impacts. Include continuous, subtle environmental ambience.",
+      "force_offload": true,
+      "performance_mode": "balanced",
+      "foley_by_shot": true,
+      "thinksound_model": [
+        "135",
+        0
+      ],
+      "feature_utils": [
+        "136",
+        0
+      ],
+      "video": [
+        "141",
+        0
+      ]
+    },
+    "class_type": "ThinkSoundSampler",
+    "_meta": {
+      "title": "ThinkSound采样"
+    }
+  },
+  "135": {
+    "inputs": {
+      "thinksound_model": "thinksound.ckpt",
+      "precision": "fp32",
+      "offload_device": "auto"
+    },
+    "class_type": "ThinkSoundModelLoader",
+    "_meta": {
+      "title": "加载ThinkSound模型"
+    }
+  },
+  "136": {
+    "inputs": {
+      "vae_model": "vae.ckpt",
+      "synchformer_model": "synchformer_state_dict.pth",
+      "precision": "fp32",
+      "enable_offload": true
+    },
+    "class_type": "ThinkSoundFeatureUtilsLoader",
+    "_meta": {
+      "title": "加载ThinkSound特征工具"
+    }
+  },
+  "137": {
+    "inputs": {
+      "fps": [
+        "105",
+        5
+      ],
+      "bit_depth": 8,
+      "images": [
+        "91",
+        0
+      ],
+      "audio": [
+        "116",
+        0
+      ]
+    },
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "合成视频"
+    }
+  },
+  "141": {
+    "inputs": {
+      "target_width": 224,
+      "target_height": 224,
+      "padding_color": "black",
+      "interpolation": "area",
+      "image": [
+        "91",
+        0
+      ]
+    },
+    "class_type": "ResizeAndPadImage",
+    "_meta": {
+      "title": "保留完整画面供音效分析"
+    }
+  }
+}
