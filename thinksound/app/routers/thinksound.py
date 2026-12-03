@@ -227,6 +227,7 @@ async def video_audio_api(
                         cot_description=prompts.cot_description,
                         foley_by_shot=prompts.foley_by_shot,
                         seed=seed,
+                        target_duration=prepared.target_duration,
                     )
             except ComfyQueueFullError as exc:
                 logger.warning("ThinkSound 队列已满: %s", exc)

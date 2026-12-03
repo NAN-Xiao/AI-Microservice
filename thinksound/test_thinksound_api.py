@@ -37,7 +37,7 @@ def test_workflow_uses_full_thinksound_ckpt_and_injects_params():
     wf = copy.deepcopy(_load_workflow_template())
     assert wf["135"]["inputs"]["thinksound_model"] == "thinksound.ckpt"
 
-    _inject_uploaded_video(wf, "thinksound/requests/req1/req1.mp4")
+    _inject_uploaded_video(wf, "thinksound/requests/req1/req1.mp4", target_duration=35.0)
     _inject_sampler_params(
         wf,
         caption="footsteps on gravel",
@@ -48,6 +48,7 @@ def test_workflow_uses_full_thinksound_ckpt_and_injects_params():
     _inject_filename_prefix(wf, "thinksound/requests/req1/result")
 
     assert wf["91"]["inputs"]["video"] == "thinksound/requests/req1/req1.mp4"
+    assert wf["91"]["inputs"]["frame_load_cap"] == 750
     assert wf["116"]["inputs"]["caption"] == "footsteps on gravel"
     assert wf["116"]["inputs"]["cot_description"] == "Crisp dry shoe crunches on loose gravel."
     assert wf["116"]["inputs"]["foley_by_shot"] is True

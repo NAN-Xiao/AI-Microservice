@@ -22,6 +22,7 @@
 <body>
   <div class="card">
     <h2>ThinkSound - 视频分镜智能配音（最长 30 秒）</h2>
+    <p style="margin: 4px 0 8px; font-size: 13px; color: #6b7280;">支持最大 200MB 视频；超过 30 秒自动截取前 30 秒，分辨率高于 1280p / 30fps 自动等比压缩</p>
     <div class="row">
       <label for="fileInput">选择视频文件</label>
       <input type="file" id="fileInput" accept="video/*" />
@@ -69,6 +70,7 @@
     submitBtn.addEventListener('click', async () => {
       const file = fileInput.files[0];
       if (!file) { statusEl.textContent = '请先选择视频文件'; return; }
+      if (file.size > 200 * 1024 * 1024) { statusEl.textContent = '视频过大，最大支持 200 MB'; return; }
       submitBtn.disabled = true;
       statusEl.textContent = '正在分析分镜并排队生成音效视频，请稍候...';
       promptPreview.style.display = 'none';

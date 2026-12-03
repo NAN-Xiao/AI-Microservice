@@ -58,7 +58,11 @@ def _load_workflow_template() -> dict[str, Any]:
         raise ComfyError(f"工作流 JSON 格式错误: {exc}") from exc
 
 
-def _inject_uploaded_video(workflow: dict[str, Any], uploaded_name: str) -> dict[str, Any]:
+def _inject_uploaded_video(
+    workflow: dict[str, Any],
+    uploaded_name: str,
+    target_duration: float | None = None,
+) -> dict[str, Any]:
     node_id = settings.workflow_input_node_id
     field = settings.workflow_input_field
 
@@ -71,6 +75,10 @@ def _inject_uploaded_video(workflow: dict[str, Any], uploaded_name: str) -> dict
         raise ComfyError(f"节点 {node_id} 缺少 inputs 字段")
 
     inputs[field] = uploaded_name
+    if target_duration is not None and target_duration > 0:
+        clamped = min(float(target_duration), 30.0, float(settings.video_max_duration))
+        force_rate = float(inputs.get("force_rate") or 25.0)
+        inputs["frame_load_cap"] = max(25, int(clamped * force_rate))
     return workflow
 
 
@@ -208,6 +216,7 @@ async def generate_video_audio(
     cot_description: str,
     foley_by_shot: bool = True,
     seed: int | None = None,
+    target_duration: float | None = None,
 ) -> tuple[bytes, str, str]:
     if not settings.comfyui_base_url:
         raise ComfyError("未配置 COMFYUI_BASE_URL")
@@ -236,6 +245,7 @@ async def generate_video_audio(
                     cot_description=cot_description,
                     foley_by_shot=foley_by_shot,
                     seed=seed,
+                    target_duration=target_duration,
                 )
                 prompt_ids.append(prompt_id)
                 history = await _wait_for_history(client, base_url, prompt_id, timeout)
@@ -251,6 +261,7 @@ async def generate_video_audio(
                         cot_description=collapse_to_single_paragraph(cot_description),
                         foley_by_shot=foley_by_shot,
                         seed=seed,
+                        target_duration=target_duration,
                     )
                     prompt_ids.append(prompt_id)
                     history = await _wait_for_history(client, base_url, prompt_id, timeout)
@@ -332,9 +343,10 @@ async def _enqueue_prompt(
     cot_description: str,
     foley_by_shot: bool = True,
     seed: int | None = None,
+    target_duration: float | None = None,
 ) -> str:
     workflow = _load_workflow_template()
-    workflow = _inject_uploaded_video(copy.deepcopy(workflow), upload_name)
+    workflow = _inject_uploaded_video(copy.deepcopy(workflow), upload_name, target_duration=target_duration)
     workflow = _inject_sampler_params(
         workflow,
         caption=caption,
