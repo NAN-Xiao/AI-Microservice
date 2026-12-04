@@ -9,7 +9,8 @@
 #   ./publish.sh video_analyze      # 只发布 video_analyze
 #   ./publish.sh see_through        # 只发布 see_through
 #   ./publish.sh depth_anything     # 只发布 depth_anything
-#   ./publish.sh mmaudio            # 只发布 mmaudio
+#   ./publish.sh thinksound         # 只发布 thinksound
+#   ./publish.sh qwen_layered       # 只发布 qwen_layered
 #   ./publish.sh ui_builder video_analyze see_through depth_anything mmaudio # 发布多个指定服务
 #
 # 选项（环境变量）:
@@ -121,6 +122,7 @@ get_service_port() {
         depth_anything) echo "9006" ;;
         mmaudio)        echo "9007" ;;
         thinksound)     echo "9008" ;;
+        qwen_layered)   echo "9009" ;;
         ai_rembg)       echo "9005" ;;
         *)             echo ""     ;;
     esac
@@ -228,6 +230,7 @@ publish_see_through()    { publish_python_service "see_through";    }
 publish_depth_anything() { publish_python_service "depth_anything"; }
 publish_mmaudio()        { publish_python_service "mmaudio";        }
 publish_thinksound()     { publish_python_service "thinksound";     }
+publish_qwen_layered()   { publish_python_service "qwen_layered";   }
 publish_ai_rembg()       { publish_python_service "ai_rembg";       }
 
 # ── 健康检查 ───────────────────────────────────────────────────
@@ -241,6 +244,7 @@ health_check() {
         "depth_anything|9006|http://127.0.0.1:9006/api/depth-anything/health"
         "mmaudio|9007|http://127.0.0.1:9007/api/mmaudio/health"
         "thinksound|9008|http://127.0.0.1:9008/api/thinksound/health"
+        "qwen_layered|9009|http://127.0.0.1:9009/api/qwen-layered/health"
     )
     for check in "${checks[@]}"; do
         IFS='|' read -r name port url <<< "${check}"
@@ -276,7 +280,7 @@ main() {
 
     local targets=("$@")
     if [ ${#targets[@]} -eq 0 ]; then
-        targets=("ui_builder" "video_analyze" "see_through" "depth_anything" "mmaudio" "thinksound")
+        targets=("ui_builder" "video_analyze" "see_through" "depth_anything" "mmaudio" "thinksound" "qwen_layered")
     fi
 
     for target in "${targets[@]}"; do
@@ -287,9 +291,10 @@ main() {
             depth_anything) publish_depth_anything ;;
             mmaudio)        publish_mmaudio        ;;
             thinksound)     publish_thinksound     ;;
+            qwen_layered)   publish_qwen_layered   ;;
             ai_rembg)       publish_ai_rembg       ;;
             *)
-                red "未知服务: ${target}（可选: ui_builder / video_analyze / see_through / depth_anything / mmaudio / thinksound / ai_rembg）"
+                red "未知服务: ${target}（可选: ui_builder / video_analyze / see_through / depth_anything / mmaudio / thinksound / qwen_layered / ai_rembg）"
                 exit 1
                 ;;
         esac

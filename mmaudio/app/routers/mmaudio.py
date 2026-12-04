@@ -17,6 +17,7 @@ from app.models.response import ApiResult
 from app.services.comfy_client import (
     ComfyError,
     ComfyQueueFullError,
+    ComfyQueueTimeoutError,
     check_comfy_queue_available,
     generate_video_audio,
 )
@@ -128,12 +129,16 @@ def _is_valid_video(video: UploadFile) -> bool:
 async def video_audio_api(
     request: Request,
     background_tasks: BackgroundTasks,
-    video: UploadFile = File(..., description="输入视频（mp4/mov/webm/mkv/avi）"),
+    video: UploadFile = File(..., description="输入视频（mp4/mov/webm/mkv/avi，最长30秒）"),
     prompt: str = Form("", description="可选，音效描述提示词"),
-    negative_prompt: str = Form("", description="可选，反向提示词"),
+    negative_prompt: str = Form("", description="可选，反向提示词（MMAudio 直接生效；ThinkSound 传给大模型作为避免生成的约束）"),
+    caption: str = Form("", description="可选，高级模式：英文音效概述（ThinkSound 生效；MMAudio 在 prompt 为空时回退使用）"),
+    cot_description: str = Form("", description="可选，高级模式：英文动作与声音细节（ThinkSound 生效；MMAudio 兼容接收）"),
+    foley_by_shot: bool = Form(True, description="可选，是否开启自动分镜拟音（ThinkSound 生效；MMAudio 兼容接收）"),
     seed: int | None = Form(None, description="可选，随机种子（不传则使用工作流默认值）"),
 ):
     request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    filename = video.filename or "input.mp4"
 
     if not _is_valid_video(video):
         log_request(
@@ -141,14 +146,29 @@ async def video_audio_api(
             {
                 "mode": "video_audio",
                 "status": "failed",
-                "filename": video.filename or "",
+                "filename": filename,
                 "content_type": video.content_type,
                 "error": f"仅支持视频文件，当前类型: {video.content_type}",
             },
         )
         return _api_error(400, f"仅支持视频文件，当前类型: {video.content_type}")
 
-    filename = video.filename or "input.mp4"
+    if seed is not None and seed < 0:
+        log_request(
+            request_id,
+            {
+                "mode": "video_audio",
+                "status": "failed",
+                "filename": filename,
+                "content_type": video.content_type,
+                "seed": seed,
+                "error": "seed 不能为负数",
+            },
+        )
+        return _api_error(400, "seed 不能为负数")
+
+    effective_prompt = (prompt or "").strip() or (caption or "").strip() or (cot_description or "").strip()
+    prompt_source = "manual" if effective_prompt else "default"
 
     try:
         async with _request_admission(request_id, filename):
@@ -211,9 +231,11 @@ async def video_audio_api(
                         prepared.video_bytes,
                         prepared.filename,
                         "video/mp4",
-                        prompt=prompt,
+                        prompt=effective_prompt,
                         negative_prompt=negative_prompt,
                         seed=seed,
+                        target_duration=prepared.target_duration,
+                        target_fps=prepared.fps,
                     )
             except ComfyQueueFullError as exc:
                 logger.warning("MMAudio 队列已满: %s", exc)
@@ -233,6 +255,24 @@ async def video_audio_api(
                     },
                 )
                 return _api_error(429, str(exc))
+            except ComfyQueueTimeoutError as exc:
+                logger.warning("MMAudio 排队超时: %s", exc)
+                log_request(
+                    request_id,
+                    {
+                        "mode": "video_audio",
+                        "status": "failed",
+                        "filename": filename,
+                        "content_type": video.content_type,
+                        "size_bytes": original_size,
+                        "processed_size_bytes": prepared.processed_size_bytes,
+                        "original_duration": prepared.original_duration,
+                        "target_duration": prepared.target_duration,
+                        "queue_wait_ms": round(queue_wait_ms, 1),
+                        "error": str(exc),
+                    },
+                )
+                return _api_error(504, str(exc))
             except ComfyError as exc:
                 logger.warning("生成配音视频失败: %s", exc)
                 log_request(
@@ -317,8 +357,12 @@ async def video_audio_api(
             "status": "completed",
             "filename": filename,
             "content_type": video.content_type,
-            "prompt": prompt,
+            "prompt": effective_prompt,
             "negative_prompt": negative_prompt,
+            "caption": caption,
+            "cot_description": cot_description,
+            "foley_by_shot": foley_by_shot,
+            "prompt_source": prompt_source,
             "seed": seed,
             "size_bytes": original_size,
             "processed_size_bytes": prepared.processed_size_bytes,
@@ -338,9 +382,15 @@ async def video_audio_api(
         media_type="video/mp4",
         headers={
             "Content-Disposition": content_disposition,
+            "X-Audio-Engine": "mmaudio",
             "X-Cleanup-Token": cleanup_token,
             "X-Original-Duration": str(prepared.original_duration or ""),
             "X-Processed-Duration": str(prepared.target_duration),
             "X-Processed-Size": str(prepared.processed_size_bytes),
+            "X-Prompt-Source": prompt_source,
+            "X-Shot-Count": "1",
+            "X-Audio-Prompt": quote(effective_prompt[:1500], safe=""),
+            "X-Audio-Detail": quote((negative_prompt or "")[:2500], safe=""),
+            "X-Content-Type-Options": "nosniff",
         },
     )

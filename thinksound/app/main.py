@@ -10,7 +10,9 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 from app.middleware.auth import TokenAuthMiddleware
@@ -108,6 +110,28 @@ async def request_logging_middleware(request: Request, call_next):
         elapsed = time.time() - start
         logger.exception("✖ %s %s [%s] 异常 (%.1fms)", request.method, request.url.path, request_id, elapsed * 1000)
         raise
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    details = []
+    for err in exc.errors():
+        loc = ".".join(str(part) for part in err.get("loc", []) if part != "body")
+        msg = str(err.get("msg") or "invalid parameter")
+        details.append(f"{loc}: {msg}" if loc else msg)
+    message = f"请求参数校验失败: {'; '.join(details)}" if details else "请求参数校验失败"
+    return JSONResponse(
+        status_code=422,
+        content={"code": 422, "message": message, "data": None},
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"code": exc.status_code, "message": str(exc.detail or "HTTP Error"), "data": None},
+    )
 
 
 @app.exception_handler(Exception)

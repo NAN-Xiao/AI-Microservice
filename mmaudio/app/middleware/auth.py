@@ -36,7 +36,7 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
             logger.warning("鉴权失败: %s %s (token=%s...)", request.method, path, token[:8])
             return JSONResponse(
                 status_code=401,
-                content={"code": 401, "message": "Unauthorized: invalid or missing token"},
+                content={"code": 401, "message": "Unauthorized: invalid or missing token", "data": None},
             )
 
         return await call_next(request)

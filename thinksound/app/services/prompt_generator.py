@@ -283,6 +283,7 @@ async def resolve_thinksound_prompts(
     duration: float,
     *,
     prompt: str = "",
+    negative_prompt: str = "",
     caption: str = "",
     cot_description: str = "",
     foley_by_shot: bool = True,
@@ -290,6 +291,7 @@ async def resolve_thinksound_prompts(
     cap = caption.strip()
     cot = cot_description.strip()
     hint = prompt.strip()
+    neg = negative_prompt.strip()
 
     if cap and cot:
         shot_count = len([p for p in re.split(r"\n\s*\n", cap) if p.strip()]) or 1
@@ -319,10 +321,15 @@ async def resolve_thinksound_prompts(
                 detect_cuts=foley_by_shot,
             )
             if any(shot_keyframes):
+                base_hint = cot or hint
+                if neg:
+                    vlm_hint = f"{base_hint}; avoid sounds: {neg}" if base_hint else f"Avoid sounds: {neg}"
+                else:
+                    vlm_hint = base_hint
                 gen_cap, gen_cot = await _call_vlm_for_foley_prompts(
                     shot_ranges,
                     shot_keyframes,
-                    user_hint=cot or hint,
+                    user_hint=vlm_hint,
                 )
                 logger.info(
                     "LLM 分镜拟音提示词生成成功: shots=%d | caption=%s",

@@ -32,7 +32,7 @@ Directory cleanup:
 }
 ```
 
-The route deletes only `seethrough/requests/*`, `depth_anything/requests/*`, `mmaudio/requests/*`, and `thinksound/requests/*` directories inside ComfyUI `input`, `output`, or `temp` roots and refuses the base directory itself.
+The route deletes only `seethrough/requests/*`, `depth_anything/requests/*`, `mmaudio/requests/*`, `thinksound/requests/*`, and `qwen_layered/requests/*` directories inside ComfyUI `input`, `output`, or `temp` roots and refuses the base directory itself.
 
 Install:
 

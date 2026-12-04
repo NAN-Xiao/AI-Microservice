@@ -26,6 +26,10 @@ class ComfyQueueFullError(ComfyError):
     pass
 
 
+class ComfyQueueTimeoutError(ComfyError):
+    pass
+
+
 async def check_comfy_queue_available() -> None:
     """在执行视频预处理、LLM 分镜和上传前，快速探测底层 llm_queue 是否已满。"""
     base_url = (settings.comfyui_base_url or "").rstrip("/")
@@ -374,6 +378,8 @@ async def _enqueue_prompt(
         },
     )
     _raise_for_queue_full(resp)
+    if resp.status_code == 504:
+        raise ComfyQueueTimeoutError("排队超时，请稍后重试")
     if resp.status_code == 502:
         # llm_queue 在上游任务执行报错时可能返回 502 {"error": "upstream request failed"}
         try:
@@ -516,6 +522,9 @@ def _raise_for_queue_full(resp: httpx.Response) -> None:
         payload = resp.json()
     except Exception:
         payload = {}
-    message = payload.get("error") if isinstance(payload, dict) else ""
-    if str(message).strip().lower() == "queue is full":
+    raw_message = ""
+    if isinstance(payload, dict):
+        raw_message = str(payload.get("message") or payload.get("error") or "").strip()
+    if not raw_message or raw_message.lower() == "queue is full":
         raise ComfyQueueFullError("队列已满，请等待")
+    raise ComfyQueueFullError(raw_message)

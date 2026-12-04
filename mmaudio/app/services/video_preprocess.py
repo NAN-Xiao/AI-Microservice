@@ -129,7 +129,7 @@ async def _probe_video(ffmpeg_exe: str, input_path: Path) -> VideoInfo:
 
 async def preprocess_video(video_bytes: bytes, original_filename: str) -> PreprocessedVideo:
     ffmpeg_exe = _resolve_ffmpeg_exe()
-    max_duration = max(1.0, float(settings.video_max_duration))
+    max_duration = min(30.0, max(1.0, float(settings.video_max_duration)))
     max_dimension = int(settings.video_max_dimension)
     max_fps = max(1.0, float(settings.video_max_fps))
     crf = int(settings.video_crf)
@@ -147,6 +147,10 @@ async def preprocess_video(video_bytes: bytes, original_filename: str) -> Prepro
         in_file.write_bytes(video_bytes)
 
         info = await _probe_video(ffmpeg_exe, in_file)
+        if info.width is None and info.height is None and info.duration is None:
+            raise VideoPreprocessError("无法解析视频文件，请确认文件未损坏")
+        if info.duration is not None and info.duration < 1.0:
+            raise VideoPreprocessError(f"视频时长过短（{info.duration:.2f}s），至少需要 1 秒")
 
         if info.duration is not None and info.duration > 0:
             target_duration = round(min(info.duration, max_duration), 3)

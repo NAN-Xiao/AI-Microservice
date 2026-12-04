@@ -3,9 +3,11 @@ import copy
 
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.main import app
 from app.services.comfy_client import (
     ComfyQueueFullError,
+    ComfyQueueTimeoutError,
     _inject_filename_prefix,
     _inject_sampler_params,
     _inject_uploaded_video,
@@ -130,12 +132,22 @@ def test_video_audio_api_end_to_end_and_precheck_429(monkeypatch):
         data={"prompt": "切菜声"},
     )
     assert resp.status_code == 200
+    assert resp.headers["X-Audio-Engine"] == "thinksound"
     assert resp.headers["X-Prompt-Source"] == "llm"
+    assert resp.headers["X-Shot-Count"] == "1"
+    assert resp.headers["X-Audio-Prompt"] == "chopping%20peppers"
+    assert resp.headers["X-Audio-Detail"] == "Crisp%20knife%20taps%20on%20wooden%20board."
     assert resp.headers["X-ThinkSound-Caption"] == "chopping%20peppers"
     assert resp.headers["content-disposition"] == (
         'attachment; filename="thinksound.mp4"; '
         "filename*=UTF-8''%E5%8E%A8%E6%88%BF%E5%88%87%E8%8F%9C_thinksound.mp4"
     )
+
+    health_resp = client.get("/api/thinksound/health")
+    assert health_resp.status_code == 200
+    health_data = health_resp.json()["data"]
+    assert "llm_enabled" in health_data
+    assert "llm_model" in health_data
 
     async def fake_precheck_full():
         raise ComfyQueueFullError("队列已满，请等待")
@@ -146,3 +158,61 @@ def test_video_audio_api_end_to_end_and_precheck_429(monkeypatch):
         files={"video": ("厨房切菜.mp4", b"\x00\x00\x00\x18ftypmp42", "video/mp4")},
     )
     assert resp_429.status_code == 429
+    assert resp_429.json() == {"code": 429, "message": "队列已满，请等待", "data": None}
+
+
+def test_unified_params_and_error_protocol(monkeypatch):
+    assert settings.comfyui_max_queue_size == 0
+    captured_resolve = {}
+
+    async def fake_precheck():
+        return None
+
+    async def fake_preprocess(video_bytes, filename):
+        return _fake_preprocessed(filename)
+
+    async def fake_resolve(*args, **kwargs):
+        captured_resolve.update(kwargs)
+        return GeneratedPrompts(
+            caption="footsteps",
+            cot_description="Crisp steps.",
+            foley_by_shot=False,
+            shot_count=1,
+            source="manual",
+        )
+
+    async def fake_timeout(*args, **kwargs):
+        raise ComfyQueueTimeoutError("排队超时，请稍后重试")
+
+    monkeypatch.setattr("app.routers.thinksound.check_comfy_queue_available", fake_precheck)
+    monkeypatch.setattr("app.routers.thinksound.preprocess_video", fake_preprocess)
+    monkeypatch.setattr("app.routers.thinksound.resolve_thinksound_prompts", fake_resolve)
+    monkeypatch.setattr("app.routers.thinksound.generate_video_audio", fake_timeout)
+
+    client = TestClient(app)
+
+    # seed < 0 返回 400 + message
+    resp_neg_seed = client.post(
+        "/api/thinksound/video-audio",
+        files={"video": ("input.mp4", b"\x00\x00\x00\x18ftypmp42", "video/mp4")},
+        data={"seed": "-1"},
+    )
+    assert resp_neg_seed.status_code == 400
+    assert resp_neg_seed.json() == {"code": 400, "message": "seed 不能为负数", "data": None}
+
+    # 缺失 video 返回 422 + code/message/data
+    resp_422 = client.post("/api/thinksound/video-audio")
+    assert resp_422.status_code == 422
+    assert resp_422.json()["code"] == 422
+    assert resp_422.json()["message"]
+    assert resp_422.json()["data"] is None
+
+    # 传递 negative_prompt，且上游排队超时返回 504 + code/message/data
+    resp_504 = client.post(
+        "/api/thinksound/video-audio",
+        files={"video": ("input.mp4", b"\x00\x00\x00\x18ftypmp42", "video/mp4")},
+        data={"prompt": "footsteps", "negative_prompt": "music", "foley_by_shot": "false"},
+    )
+    assert captured_resolve["negative_prompt"] == "music"
+    assert resp_504.status_code == 504
+    assert resp_504.json() == {"code": 504, "message": "排队超时，请稍后重试", "data": None}

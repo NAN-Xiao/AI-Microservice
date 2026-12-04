@@ -31,6 +31,8 @@ async def health():
             "ready": _ready,
             "comfyui_configured": comfyui_configured,
             "comfyui_base_url": settings.comfyui_base_url,
+            "llm_enabled": False,
+            "llm_model": "",
             "workflow_path": settings.workflow_path,
             "workflow_save_node_id": settings.workflow_save_node_id,
         }

@@ -25,6 +25,10 @@ class ComfyQueueFullError(ComfyError):
     pass
 
 
+class ComfyQueueTimeoutError(ComfyError):
+    pass
+
+
 async def check_comfy_queue_available() -> None:
     """在执行耗时的视频预处理和文件上传前，快速探测底层 llm_queue 是否已满。"""
     base_url = (settings.comfyui_base_url or "").rstrip("/")
@@ -57,7 +61,12 @@ def _load_workflow_template() -> dict[str, Any]:
         raise ComfyError(f"工作流 JSON 格式错误: {exc}") from exc
 
 
-def _inject_uploaded_video(workflow: dict[str, Any], uploaded_name: str) -> dict[str, Any]:
+def _inject_uploaded_video(
+    workflow: dict[str, Any],
+    uploaded_name: str,
+    target_duration: float | None = None,
+    target_fps: float | None = None,
+) -> dict[str, Any]:
     node_id = settings.workflow_input_node_id
     field = settings.workflow_input_field
 
@@ -70,6 +79,9 @@ def _inject_uploaded_video(workflow: dict[str, Any], uploaded_name: str) -> dict
         raise ComfyError(f"节点 {node_id} 缺少 inputs 字段")
 
     inputs[field] = uploaded_name
+    if target_duration is not None and target_duration > 0 and target_fps is not None and target_fps > 0:
+        clamped = min(float(target_duration), float(settings.video_max_duration))
+        inputs["frame_load_cap"] = max(1, int(round(clamped * float(target_fps))))
     return workflow
 
 
@@ -203,6 +215,8 @@ async def generate_video_audio(
     prompt: str = "",
     negative_prompt: str = "",
     seed: int | None = None,
+    target_duration: float | None = None,
+    target_fps: float | None = None,
 ) -> tuple[bytes, str, str]:
     if not settings.comfyui_base_url:
         raise ComfyError("未配置 COMFYUI_BASE_URL")
@@ -228,6 +242,8 @@ async def generate_video_audio(
                 prompt=prompt,
                 negative_prompt=negative_prompt,
                 seed=seed,
+                target_duration=target_duration,
+                target_fps=target_fps,
             )
             history = await _wait_for_history(client, base_url, prompt_id, timeout)
             output_file = _pick_saved_video(history, request_key)
@@ -282,6 +298,14 @@ async def _upload_input_video(
     }
     resp = await client.post(f"{base_url}/upload/image", files=files, data=data)
     _raise_for_queue_full(resp)
+    if resp.status_code == 504:
+        raise ComfyQueueTimeoutError("排队超时，请稍后重试")
+    if resp.status_code == 502:
+        try:
+            err_body = resp.json()
+        except Exception:
+            err_body = resp.text
+        raise ComfyError(f"ComfyUI 上游执行失败: {err_body}")
     resp.raise_for_status()
 
     payload = resp.json()
@@ -304,9 +328,16 @@ async def _enqueue_prompt(
     prompt: str = "",
     negative_prompt: str = "",
     seed: int | None = None,
+    target_duration: float | None = None,
+    target_fps: float | None = None,
 ) -> str:
     workflow = _load_workflow_template()
-    workflow = _inject_uploaded_video(copy.deepcopy(workflow), upload_name)
+    workflow = _inject_uploaded_video(
+        copy.deepcopy(workflow),
+        upload_name,
+        target_duration=target_duration,
+        target_fps=target_fps,
+    )
     workflow = _inject_sampler_params(
         workflow,
         prompt=prompt,
@@ -333,6 +364,14 @@ async def _enqueue_prompt(
         },
     )
     _raise_for_queue_full(resp)
+    if resp.status_code == 504:
+        raise ComfyQueueTimeoutError("排队超时，请稍后重试")
+    if resp.status_code == 502:
+        try:
+            err_body = resp.json()
+        except Exception:
+            err_body = resp.text
+        raise ComfyError(f"ComfyUI 上游执行失败: {err_body}")
     resp.raise_for_status()
 
     data = resp.json()
@@ -388,6 +427,14 @@ async def _download_file(client: httpx.AsyncClient, base_url: str, output_file: 
     }
     resp = await client.get(f"{base_url}/view", params=params)
     _raise_for_queue_full(resp)
+    if resp.status_code == 504:
+        raise ComfyQueueTimeoutError("排队超时，请稍后重试")
+    if resp.status_code == 502:
+        try:
+            err_body = resp.json()
+        except Exception:
+            err_body = resp.text
+        raise ComfyError(f"ComfyUI 上游执行失败: {err_body}")
     resp.raise_for_status()
     if not resp.content:
         raise ComfyError("ComfyUI 返回空文件")
@@ -468,6 +515,9 @@ def _raise_for_queue_full(resp: httpx.Response) -> None:
         payload = resp.json()
     except Exception:
         payload = {}
-    message = payload.get("error") if isinstance(payload, dict) else ""
-    if str(message).strip().lower() == "queue is full":
+    raw_message = ""
+    if isinstance(payload, dict):
+        raw_message = str(payload.get("message") or payload.get("error") or "").strip()
+    if not raw_message or raw_message.lower() == "queue is full":
         raise ComfyQueueFullError("队列已满，请等待")
+    raise ComfyQueueFullError(raw_message)

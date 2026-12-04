@@ -1,0 +1,34 @@
+server:
+  host: 0.0.0.0
+  port: 9009
+  debug: false
+  log_to_file: true
+
+service:
+  name: qwen_layered
+
+comfyui:
+  base_url: http://10.1.5.194:8080/proxy
+  timeout_seconds: 900
+  poll_interval_seconds: 1
+  concurrency: 0
+  max_queue_size: 0
+  workflow_path: resources/workflow.json
+  workflow_input_node_id: "74"
+  workflow_input_field: image
+  workflow_scale_node_id: "82"
+  workflow_positive_node_id: "6"
+  workflow_negative_node_id: "7"
+  workflow_latent_node_id: "118"
+  workflow_sampler_node_id: "3"
+  workflow_save_node_id: "60"
+  client_id: ""
+
+nacos:
+  enabled: "true"
+  server_addr: 127.0.0.1:8848
+  service_name: qwen-layered-service
+  namespace: ""
+  group: DEFAULT_GROUP
+  username: nacos
+  password: nacos

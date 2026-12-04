@@ -4,7 +4,7 @@ server:
 llm:
   queue:
     target-base-url: http://127.0.0.1:8188
-    capacity: 10
+    capacity: 20
     request-timeout: 15m
     upstream-timeout: 15m
     history-poll-interval: 1s

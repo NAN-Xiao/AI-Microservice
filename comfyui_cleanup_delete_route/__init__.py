@@ -45,6 +45,7 @@ _ALLOWED_CLEANUP_PREFIXES: Final[tuple[str, ...]] = (
     "depth_anything/requests/",
     "mmaudio/requests/",
     "thinksound/requests/",
+    "qwen_layered/requests/",
 )
 
 

@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qwen Layered - 图像图层拆解</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181b21;
+      --panel-2: #12151a;
+      --ink: #f3f4f6;
+      --muted: #9ca3af;
+      --line: #2a303a;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .service-badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .service-badge.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .service-badge.error { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+
+    form {
+      margin-top: 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #d1d5db;
+    }
+
+    input[type="file"],
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 400;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    .preview-box {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+    }
+
+    .preview-box img {
+      max-width: 112px;
+      max-height: 112px;
+      border-radius: 6px;
+      object-fit: contain;
+      background: #0b0d10;
+    }
+
+    .preview-meta {
+      font-size: 13px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+    }
+
+    button:hover:not([disabled]) { background: var(--accent-hover); }
+    button[disabled] { opacity: 0.55; cursor: not-allowed; }
+    button.secondary { background: #10b981; }
+    button.secondary:hover:not([disabled]) { background: #059669; }
+
+    .status {
+      min-height: 20px;
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid transparent;
+      color: var(--muted);
+      display: none;
+    }
+
+    .status.show { display: block; }
+    .status.ok { color: #bbf7d0; border-color: rgba(34, 197, 94, 0.3); }
+    .status.error { color: #fecaca; border-color: rgba(239, 68, 68, 0.35); background: rgba(127, 29, 29, 0.22); }
+    .status.info { color: #dbeafe; border-color: rgba(59, 130, 246, 0.3); }
+
+    .results-card { display: none; }
+    .results-card.show { display: block; }
+
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .layers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .layer-item {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .checkerboard {
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      padding: 8px;
+      background-color: #20242c;
+      background-image:
+        linear-gradient(45deg, #2a2f3a 25%, transparent 25%),
+        linear-gradient(-45deg, #2a2f3a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2a2f3a 75%),
+        linear-gradient(-45deg, transparent 75%, #2a2f3a 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .checkerboard img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .layer-footer {
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .layer-footer a {
+      color: #60a5fa;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .layer-footer a:hover { text-decoration: underline; }
+
+    .checkbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #d1d5db;
+      cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: auto;
+      accent-color: var(--accent);
+    }
+
+    .composite-box {
+      margin-bottom: 18px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+    }
+
+    .composite-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #d1d5db;
+    }
+
+    .composite-canvas-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 8px;
+      border-radius: 8px;
+      background-color: #20242c;
+      background-image:
+        linear-gradient(45deg, #2a2f3a 25%, transparent 25%),
+        linear-gradient(-45deg, #2a2f3a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2a2f3a 75%),
+        linear-gradient(-45deg, transparent 75%, #2a2f3a 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    canvas#compositeCanvas {
+      max-width: 100%;
+      max-height: 360px;
+      height: auto;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <div>
+          <h1>Qwen Layered - 图像图层拆解</h1>
+          <p class="subtitle">上传单张图片，拆解为多个带透明通道（RGBA）的独立 PNG 图层（最大 30MB）</p>
+        </div>
+        <div id="serviceBadge" class="service-badge">正在检测服务...</div>
+      </div>
+
+      <form id="layeredForm">
+        <label>
+          选择输入图片（png / jpg / webp / bmp）
+          <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" required />
+        </label>
+
+        <div id="previewBox" class="preview-box">
+          <img id="inputPreview" alt="输入图片预览" />
+          <div id="previewMeta" class="preview-meta"></div>
+        </div>
+
+        <div class="grid">
+          <label>
+            拆分层数 (layers)
+            <input id="layersInput" type="number" min="1" max="16" step="1" value="2" />
+          </label>
+          <label>
+            最大边尺寸 (largest_size)
+            <select id="largestSizeInput">
+              <option value="640" selected>640 px（推荐/更快）</option>
+              <option value="1024">1024 px（高清/更慢）</option>
+            </select>
+          </label>
+          <label>
+            采样步数 (steps)
+            <input id="stepsInput" type="number" min="1" max="100" step="1" value="20" />
+          </label>
+          <label>
+            CFG 系数 (cfg)
+            <input id="cfgInput" type="number" min="0" max="20" step="0.1" value="2.5" />
+          </label>
+          <label>
+            随机种子 (seed，可选)
+            <input id="seedInput" type="number" min="0" step="1" placeholder="留空自动随机" />
+          </label>
+        </div>
+
+        <div class="checkbox-row">
+          <label class="checkbox-label">
+            <input id="restoreOriginalSizeInput" type="checkbox" checked />
+            还原为原图尺寸（restore_original_size）
+          </label>
+          <label class="checkbox-label">
+            <input id="trimInput" type="checkbox" />
+            裁切透明空白并返回精确 x/y 坐标（trim）
+          </label>
+        </div>
+
+        <label>
+          画面描述提示词（可选，用于描述整体画面及可能被遮挡的内容）
+          <textarea id="promptInput" placeholder="例如：A woman standing in front of a rocky coastline and ocean..."></textarea>
+        </label>
+
+        <label>
+          反向提示词（可选）
+          <input id="negPromptInput" type="text" placeholder="可选，不希望出现的元素" />
+        </label>
+
+        <div class="actions">
+          <button id="submitBtn" type="submit">开始拆解图层</button>
+        </div>
+
+        <div id="statusEl" class="status"></div>
+      </form>
+    </div>
+
+    <div id="resultsCard" class="card results-card">
+      <div class="results-header">
+        <div>
+          <h2 style="margin: 0 0 4px; font-size: 18px;">拆解结果</h2>
+          <p id="resultsMeta" class="subtitle"></p>
+        </div>
+        <button id="downloadAllBtn" type="button" class="secondary">下载全部图层 (ZIP)</button>
+      </div>
+      <div class="composite-box">
+        <div class="composite-title">合成拼回原位预览（按 z_index 与 x/y 坐标叠加）</div>
+        <div class="composite-canvas-wrap">
+          <canvas id="compositeCanvas"></canvas>
+        </div>
+      </div>
+      <div id="layersGrid" class="layers-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('layeredForm');
+    const imageInput = document.getElementById('imageInput');
+    const previewBox = document.getElementById('previewBox');
+    const inputPreview = document.getElementById('inputPreview');
+    const previewMeta = document.getElementById('previewMeta');
+    const layersInput = document.getElementById('layersInput');
+    const largestSizeInput = document.getElementById('largestSizeInput');
+    const stepsInput = document.getElementById('stepsInput');
+    const cfgInput = document.getElementById('cfgInput');
+    const seedInput = document.getElementById('seedInput');
+    const promptInput = document.getElementById('promptInput');
+    const negPromptInput = document.getElementById('negPromptInput');
+    const restoreOriginalSizeInput = document.getElementById('restoreOriginalSizeInput');
+    const trimInput = document.getElementById('trimInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusEl = document.getElementById('statusEl');
+    const serviceBadge = document.getElementById('serviceBadge');
+    const resultsCard = document.getElementById('resultsCard');
+    const resultsMeta = document.getElementById('resultsMeta');
+    const compositeCanvas = document.getElementById('compositeCanvas');
+    const layersGrid = document.getElementById('layersGrid');
+    const downloadAllBtn = document.getElementById('downloadAllBtn');
+
+    let latestResult = null;
+    let previewObjectUrl = null;
+    const layerObjectUrls = [];
+
+    function setStatus(message, kind = 'info') {
+      if (!message) {
+        statusEl.textContent = '';
+        statusEl.className = 'status';
+        return;
+      }
+      statusEl.textContent = message;
+      statusEl.className = `status show ${kind}`;
+    }
+
+    function clearLayerUrls() {
+      while (layerObjectUrls.length) {
+        URL.revokeObjectURL(layerObjectUrls.pop());
+      }
+    }
+
+    function base64ToUint8Array(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    const CRC32_TABLE = (() => {
+      const table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        table[i] = c >>> 0;
+      }
+      return table;
+    })();
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function buildStoreZip(entries) {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const entry of entries) {
+        const nameBytes = encoder.encode(entry.name);
+        const data = entry.bytes;
+        const crc = crc32(data);
+
+        const localHeader = new ArrayBuffer(30 + nameBytes.length);
+        const lv = new DataView(localHeader);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        new Uint8Array(localHeader, 30).set(nameBytes);
+
+        localParts.push(new Uint8Array(localHeader), data);
+
+        const centralHeader = new ArrayBuffer(46 + nameBytes.length);
+        const cv = new DataView(centralHeader);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(centralHeader, 46).set(nameBytes);
+
+        centralParts.push(new Uint8Array(centralHeader));
+        offset += localHeader.byteLength + data.length;
+      }
+
+      let centralSize = 0;
+      for (const p of centralParts) centralSize += p.length;
+
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
+    }
+
+    function parseErrorText(status, text) {
+      let msg = '';
+      try {
+        const parsed = JSON.parse(text);
+        msg = String(parsed?.message || parsed?.error || '');
+      } catch (_) {}
+      if (
+        status === 429
+        || text.includes('队列已满')
+        || text.toLowerCase().includes('queue is full')
+      ) {
+        return '队列已满，请等待';
+      }
+      return msg || `HTTP ${status}`;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/qwen-layered/health');
+        if (!res.ok) {
+          serviceBadge.textContent = `服务异常 (${res.status})`;
+          serviceBadge.className = 'service-badge error';
+          return;
+        }
+        const json = await res.json();
+        const ready = Boolean(json?.data?.ready);
+        serviceBadge.textContent = ready ? '服务可用' : '服务启动中';
+        serviceBadge.className = `service-badge ${ready ? 'ok' : 'error'}`;
+      } catch (_) {
+        serviceBadge.textContent = '服务不可用';
+        serviceBadge.className = 'service-badge error';
+      }
+    }
+
+    imageInput.addEventListener('change', () => {
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+      const file = imageInput.files[0];
+      if (!file) {
+        previewBox.style.display = 'none';
+        return;
+      }
+      previewObjectUrl = URL.createObjectURL(file);
+      inputPreview.src = previewObjectUrl;
+      previewMeta.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      previewBox.style.display = 'flex';
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const file = imageInput.files[0];
+      if (!file) {
+        setStatus('请先选择输入图片', 'error');
+        return;
+      }
+      if (file.size > 30 * 1024 * 1024) {
+        setStatus('图片过大，最大支持 30 MB', 'error');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = '拆解中...';
+      resultsCard.classList.remove('show');
+      clearLayerUrls();
+      layersGrid.innerHTML = '';
+      latestResult = null;
+      setStatus('正在上传并拆解图层，模型推理可能需要数十秒至数分钟，请耐心等待...', 'info');
+
+      try {
+        const formData = new FormData();
+        formData.append('image', file);
+        formData.append('layers', layersInput.value || '2');
+        formData.append('largest_size', largestSizeInput.value || '640');
+        formData.append('steps', stepsInput.value || '20');
+        formData.append('cfg', cfgInput.value || '2.5');
+        formData.append('restore_original_size', restoreOriginalSizeInput.checked ? 'true' : 'false');
+        formData.append('trim', trimInput.checked ? 'true' : 'false');
+        formData.append('output_format', 'json');
+        if (seedInput.value.trim() !== '') {
+          formData.append('seed', seedInput.value.trim());
+        }
+        if (promptInput.value.trim()) {
+          formData.append('prompt', promptInput.value.trim());
+        }
+        if (negPromptInput.value.trim()) {
+          formData.append('negative_prompt', negPromptInput.value.trim());
+        }
+
+        const resp = await fetch('/api/qwen-layered/image-layers', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          throw new Error(parseErrorText(resp.status, text));
+        }
+
+        const payload = await resp.json();
+        const data = payload?.data;
+        if (!data || !Array.isArray(data.layers) || data.layers.length === 0) {
+          throw new Error('接口未返回有效的图层数据');
+        }
+
+        const decodedEntries = [];
+        compositeCanvas.width = data.canvas_width;
+        compositeCanvas.height = data.canvas_height;
+        const ctx = compositeCanvas.getContext('2d');
+        ctx.clearRect(0, 0, data.canvas_width, data.canvas_height);
+
+        const sortedLayers = [...data.layers].sort((a, b) => a.z_index - b.z_index);
+        for (const layer of sortedLayers) {
+          const bytes = base64ToUint8Array(layer.base64);
+          const blob = new Blob([bytes], { type: 'image/png' });
+          const url = URL.createObjectURL(blob);
+          layerObjectUrls.push(url);
+          decodedEntries.push({ name: layer.filename, bytes, url, width: layer.width, height: layer.height });
+
+          await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+              ctx.drawImage(img, layer.x, layer.y, layer.width, layer.height);
+              resolve();
+            };
+            img.onerror = reject;
+            img.src = url;
+          });
+
+          const item = document.createElement('div');
+          item.className = 'layer-item';
+          item.innerHTML = `
+            <div class="checkerboard"><img src="${url}" alt="${layer.filename}" /></div>
+            <div class="layer-footer">
+              <span>${layer.filename} | z=${layer.z_index} | (${layer.x},${layer.y}) ${layer.width}×${layer.height}</span>
+              <a href="${url}" download="${layer.filename}">下载 PNG</a>
+            </div>
+          `;
+          layersGrid.appendChild(item);
+        }
+
+        const baseStem = file.name.replace(/\.[^.]+$/, '') || 'qwen_layered';
+        latestResult = {
+          zipName: `${baseStem}_layers.zip`,
+          entries: decodedEntries,
+        };
+        resultsMeta.textContent = `共 ${data.layer_count} 层 | 原图 ${data.original_width}×${data.original_height} | 画布 ${data.canvas_width}×${data.canvas_height} | seed=${data.seed}`;
+        resultsCard.classList.add('show');
+        setStatus(`拆解完成，共 ${data.layer_count} 个透明图层`, 'ok');
+      } catch (err) {
+        setStatus(`处理失败：${err.message || err}`, 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '开始拆解图层';
+      }
+    });
+
+    downloadAllBtn.addEventListener('click', () => {
+      if (!latestResult || !latestResult.entries.length) return;
+      const zipBlob = buildStoreZip(latestResult.entries);
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = latestResult.zipName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>

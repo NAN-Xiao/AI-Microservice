@@ -221,6 +221,7 @@ services:
       - COMFYUI_BASE_URL=${MMAUDIO_COMFYUI_BASE_URL:-http://10.1.5.194:8080/proxy}
       - COMFYUI_TIMEOUT=900
       - COMFYUI_POLL_INTERVAL=1
+      - COMFYUI_MAX_QUEUE_SIZE=0
       - AUTH_TOKENS=${AUTH_TOKENS:-}
       - NACOS_SERVER_ADDR=nacos:8848
     volumes:
@@ -254,6 +255,7 @@ services:
       - COMFYUI_BASE_URL=${THINKSOUND_COMFYUI_BASE_URL:-http://10.1.5.194:8080/proxy}
       - COMFYUI_TIMEOUT=900
       - COMFYUI_POLL_INTERVAL=1
+      - COMFYUI_MAX_QUEUE_SIZE=0
       - LLM_API_URL=https://key.elex-tech.com/v1
       - LLM_API_KEY=${THINKSOUND_LLM_KEY:-sk-27dVDSgr8r01tDgcS2bIzvVvaixkG7YF7UWqzOUipWgNA2qO}
       - LLM_MODEL=qwen3.5-plus
@@ -266,6 +268,40 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9008/api/thinksound/health/live')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    networks:
+      - ai-net
+
+  # ---------- Qwen Layered ----------
+  qwen-layered:
+    build:
+      context: ./qwen_layered
+      dockerfile: Dockerfile
+    container_name: qwen-layered
+    restart: unless-stopped
+    ports:
+      - "9009:9009"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=9009
+      - DEBUG=false
+      - LOG_TO_FILE=true
+      - COMFYUI_BASE_URL=${QWEN_LAYERED_COMFYUI_BASE_URL:-http://10.1.5.194:8080/proxy}
+      - COMFYUI_TIMEOUT=900
+      - COMFYUI_POLL_INTERVAL=1
+      - COMFYUI_MAX_QUEUE_SIZE=0
+      - AUTH_TOKENS=${AUTH_TOKENS:-}
+      - NACOS_SERVER_ADDR=nacos:8848
+    volumes:
+      - ./qwen_layered/logs:/app/logs
+    depends_on:
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9009/api/qwen-layered/health/live')"]
       interval: 10s
       timeout: 5s
       start_period: 15s
@@ -300,6 +336,8 @@ services:
       mmaudio:
         condition: service_healthy
       thinksound:
+        condition: service_healthy
+      qwen-layered:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/nginx-health"]

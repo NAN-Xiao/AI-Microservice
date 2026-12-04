@@ -11,7 +11,8 @@ REM   publish.bat see_through
 REM   publish.bat depth_anything
 REM   publish.bat mmaudio
 REM   publish.bat thinksound
-REM   publish.bat ui_builder video_analyze see_through depth_anything mmaudio thinksound
+REM   publish.bat qwen_layered
+REM   publish.bat ui_builder video_analyze see_through depth_anything mmaudio thinksound qwen_layered
 REM
 REM Optional environment variables:
 REM   REMOTE_USER
@@ -61,7 +62,7 @@ endlocal & exit /b %EXIT_CODE%
 
 :usage
 echo Usage:
-echo   publish.bat [ui_builder] [video_analyze] [see_through] [depth_anything] [mmaudio] [thinksound]
+echo   publish.bat [ui_builder] [video_analyze] [see_through] [depth_anything] [mmaudio] [thinksound] [qwen_layered]
 echo.
 echo Examples:
 echo   publish.bat
@@ -71,6 +72,7 @@ echo   publish.bat see_through
 echo   publish.bat depth_anything
 echo   publish.bat mmaudio
 echo   publish.bat thinksound
+echo   publish.bat qwen_layered
 echo.
 echo Optional env:
 echo   set REMOTE_USER=root
