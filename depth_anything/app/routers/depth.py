@@ -17,6 +17,7 @@ from app.models.response import ApiResult
 from app.services.comfy_client import (
     ComfyError,
     ComfyQueueFullError,
+    ComfyQueueTimeoutError,
     check_comfy_queue_available,
     generate_video_depth,
 )
@@ -229,6 +230,25 @@ async def video_depth_api(
                     },
                 )
                 return _api_error(429, str(exc))
+            except (ComfyQueueTimeoutError, httpx.TimeoutException) as exc:
+                msg = str(exc) or "上游队列等待超时，请稍后重试"
+                logger.warning("Depth Anything 超时: %s", msg)
+                log_request(
+                    request_id,
+                    {
+                        "mode": "video_depth",
+                        "status": "failed",
+                        "filename": filename,
+                        "content_type": video.content_type,
+                        "size_bytes": original_size,
+                        "processed_size_bytes": prepared.processed_size_bytes,
+                        "original_duration": prepared.original_duration,
+                        "target_duration": prepared.target_duration,
+                        "queue_wait_ms": round(queue_wait_ms, 1),
+                        "error": msg,
+                    },
+                )
+                return _api_error(504, msg)
             except ComfyError as exc:
                 logger.warning("生成深度视频失败: %s", exc)
                 log_request(

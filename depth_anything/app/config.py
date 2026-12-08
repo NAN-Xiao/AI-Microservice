@@ -89,7 +89,7 @@ def _build_settings() -> "Settings":
         ),
         comfyui_max_queue_size=_from_env(
             "COMFYUI_MAX_QUEUE_SIZE",
-            _section_get(c, "comfyui", "max_queue_size", 10),
+            _section_get(c, "comfyui", "max_queue_size", 0),
             int,
         ),
         workflow_path=str(

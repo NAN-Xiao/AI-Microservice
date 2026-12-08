@@ -25,6 +25,10 @@ class ComfyQueueFullError(ComfyError):
     pass
 
 
+class ComfyQueueTimeoutError(ComfyError):
+    pass
+
+
 async def check_comfy_queue_available() -> None:
     """在执行耗时的视频预处理和文件上传前，快速探测底层 llm_queue 是否已满。"""
     base_url = (settings.comfyui_base_url or "").rstrip("/")
@@ -36,7 +40,7 @@ async def check_comfy_queue_available() -> None:
     except httpx.HTTPError:
         return
 
-    _raise_for_queue_full(resp)
+    _raise_for_upstream_error(resp)
     if resp.status_code == 200:
         try:
             payload = resp.json()
@@ -270,7 +274,7 @@ async def _upload_input_video(
         "overwrite": "false",
     }
     resp = await client.post(f"{base_url}/upload/image", files=files, data=data)
-    _raise_for_queue_full(resp)
+    _raise_for_upstream_error(resp)
     resp.raise_for_status()
 
     payload = resp.json()
@@ -316,7 +320,7 @@ async def _enqueue_prompt(
             "X-Llm-Queue-Source-Path": "/api/depth-anything/video-depth",
         },
     )
-    _raise_for_queue_full(resp)
+    _raise_for_upstream_error(resp)
     resp.raise_for_status()
 
     data = resp.json()
@@ -339,10 +343,10 @@ async def _wait_for_history(client: httpx.AsyncClient, base_url: str, prompt_id:
     while True:
         elapsed = time.monotonic() - start
         if elapsed > timeout:
-            raise ComfyError(f"等待 ComfyUI 执行超时（>{timeout}s）")
+            raise ComfyQueueTimeoutError(f"等待 ComfyUI 执行超时（>{timeout}s）")
 
         resp = await client.get(f"{base_url}/history/{prompt_id}")
-        _raise_for_queue_full(resp)
+        _raise_for_upstream_error(resp)
         resp.raise_for_status()
 
         data = resp.json()
@@ -371,7 +375,7 @@ async def _download_file(client: httpx.AsyncClient, base_url: str, output_file: 
         "type": normalized["type"],
     }
     resp = await client.get(f"{base_url}/view", params=params)
-    _raise_for_queue_full(resp)
+    _raise_for_upstream_error(resp)
     resp.raise_for_status()
     if not resp.content:
         raise ComfyError("ComfyUI 返回空文件")
@@ -445,13 +449,31 @@ def _collect_cleanup_directories(request_key: str) -> list[dict[str, str]]:
     ]
 
 
-def _raise_for_queue_full(resp: httpx.Response) -> None:
-    if resp.status_code != 429:
-        return
+def _extract_upstream_error_message(resp: httpx.Response, default: str) -> str:
     try:
         payload = resp.json()
     except Exception:
         payload = {}
-    message = payload.get("error") if isinstance(payload, dict) else ""
-    if str(message).strip().lower() == "queue is full":
+    raw_message = ""
+    if isinstance(payload, dict):
+        raw_message = str(payload.get("message") or payload.get("error") or "").strip()
+    if not raw_message:
+        return default
+    return raw_message
+
+
+def _raise_for_queue_full(resp: httpx.Response) -> None:
+    if resp.status_code != 429:
+        return
+    raw_message = _extract_upstream_error_message(resp, "")
+    if not raw_message or raw_message.lower() == "queue is full":
         raise ComfyQueueFullError("队列已满，请等待")
+    raise ComfyQueueFullError(raw_message)
+
+
+def _raise_for_upstream_error(resp: httpx.Response) -> None:
+    _raise_for_queue_full(resp)
+    if resp.status_code == 504:
+        raise ComfyQueueTimeoutError(_extract_upstream_error_message(resp, "上游队列等待超时，请稍后重试"))
+    if resp.status_code == 502:
+        raise ComfyError(_extract_upstream_error_message(resp, "上游 ComfyUI 服务异常"))

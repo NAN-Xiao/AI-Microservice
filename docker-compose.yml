@@ -153,10 +153,12 @@ services:
       - DEBUG=false
       - LOG_TO_FILE=true
       - COMFYUI_BASE_URL=${SEE_THROUGH_COMFYUI_BASE_URL:?请设置 SEE_THROUGH_COMFYUI_BASE_URL}
-      - COMFYUI_TIMEOUT=600
+      - COMFYUI_TIMEOUT=900
       - COMFYUI_POLL_INTERVAL=1
+      - COMFYUI_MAX_QUEUE_SIZE=0
       - AUTH_TOKENS=${AUTH_TOKENS:-}
       - NACOS_ADDR=nacos:8848
+      - NACOS_SERVER_ADDR=nacos:8848
     volumes:
       - ./see_through/logs:/app/logs
     depends_on:
@@ -188,6 +190,7 @@ services:
       - COMFYUI_BASE_URL=${DEPTH_ANYTHING_COMFYUI_BASE_URL:-http://10.1.5.194:8080/proxy}
       - COMFYUI_TIMEOUT=900
       - COMFYUI_POLL_INTERVAL=1
+      - COMFYUI_MAX_QUEUE_SIZE=0
       - AUTH_TOKENS=${AUTH_TOKENS:-}
       - NACOS_SERVER_ADDR=nacos:8848
     volumes:

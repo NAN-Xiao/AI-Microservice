@@ -84,7 +84,12 @@ def _build_settings() -> "Settings":
         ),
         comfyui_concurrency=_from_env(
             "COMFYUI_CONCURRENCY",
-            _section_get(c, "comfyui", "concurrency", 1),
+            _section_get(c, "comfyui", "concurrency", 0),
+            int,
+        ),
+        comfyui_max_queue_size=_from_env(
+            "COMFYUI_MAX_QUEUE_SIZE",
+            _section_get(c, "comfyui", "max_queue_size", 0),
             int,
         ),
         workflow_path=str(
@@ -127,6 +132,7 @@ class Settings:
     comfyui_timeout: int
     comfyui_poll_interval: float
     comfyui_concurrency: int
+    comfyui_max_queue_size: int
     workflow_path: str
     workflow_input_node_id: str
     workflow_input_field: str

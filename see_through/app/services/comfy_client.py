@@ -1,18 +1,21 @@
 from __future__ import annotations
 
 import copy
+import io
 import json
 import logging
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import httpx
+from PIL import Image, ImageOps
 from psd_tools import PSDImage
 
 from app.config import PROJECT_ROOT, settings
-from app.services.result_store import put_cleanup_data
+from app.services.result_store import cleanup_remote_resources, put_cleanup_data
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +26,48 @@ class ComfyError(Exception):
 
 class ComfyQueueFullError(ComfyError):
     pass
+
+
+class ComfyQueueTimeoutError(ComfyError):
+    pass
+
+
+@dataclass
+class ExtractedPsdLayer:
+    index: int
+    z_index: int
+    name: str
+    filename: str
+    png_bytes: bytes
+    x: int
+    y: int
+    width: int
+    height: int
+    bbox: dict[str, int]
+    empty: bool
+    visible: bool
+    opacity: int
+
+
+async def check_comfy_queue_available() -> None:
+    """在执行图片读取和上传前，快速探测底层 llm_queue 是否已满。"""
+    base_url = (settings.comfyui_base_url or "").rstrip("/")
+    if not base_url:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            resp = await client.get(f"{base_url}/queue/status")
+    except httpx.HTTPError:
+        return
+
+    _raise_for_queue_full(resp)
+    if resp.status_code == 200:
+        try:
+            payload = resp.json()
+        except Exception:
+            return
+        if isinstance(payload, dict) and payload.get("queueFull") is True:
+            raise ComfyQueueFullError("队列已满，请等待")
 
 
 SAVE_PSD_NODE_ID = "21"
@@ -211,48 +256,73 @@ async def convert_image_to_psd(
         base_url,
     )
 
-    async with httpx.AsyncClient(timeout=timeout, headers=_llm_queue_headers(request_id)) as client:
-        upload_name = await _upload_input_image(client, base_url, image_bytes, filename, content_type, request_key)
-        logger.info("[%s] ComfyUI 上传完成: upload_name=%s", request_key, upload_name)
-        prompt_id = await _enqueue_prompt(client, base_url, upload_name, request_key)
-        logger.info("[%s] ComfyUI prompt 已提交: prompt_id=%s", request_key, prompt_id)
-        history = await _wait_for_history(client, base_url, prompt_id, timeout)
-        logger.info("[%s] ComfyUI history 已完成: prompt_id=%s", request_key, prompt_id)
-        history_files = _list_output_files(history)
-        try:
-            info_file = await _wait_for_request_info_file(client, base_url, request_key, timeout=15)
-        except ComfyError:
-            logger.info("[%s] request layers.json 未直接可用，尝试从 history/legacy 输出定位", request_key)
-            info_file = _pick_layers_info_output(history)
-            if info_file is None:
-                info_file = await _wait_for_layers_info_file(client, base_url, request_key, timeout=15)
-        logger.info("[%s] layers.json 已定位: %s", request_key, info_file)
-        layer_info = await _download_json(client, base_url, info_file)
-        _validate_layer_info_request(layer_info, request_key)
-        psd_file = _get_psd_output_file(layer_info, info_file)
-        logger.info("[%s] PSD 输出已定位: %s", request_key, psd_file)
-        psd_bytes = await _download_file(client, base_url, psd_file)
-        _validate_downloaded_psd(psd_bytes)
-        output_name = _make_output_name(layer_info, filename)
-        cleanup_targets = _collect_cleanup_targets(upload_name, info_file, layer_info, history_files)
-        cleanup_token = put_cleanup_data(
-            {
-                "prompt_id": prompt_id,
-                "uploaded_name": upload_name,
-                "info_filename": info_file.get("filename", ""),
-                "prefix": request_key,
-                "directories": _collect_cleanup_directories(request_key),
-                "files": cleanup_targets,
-            }
-        )
-        logger.info(
-            "[%s] SeeThrough 转换完成: output=%s output_size=%s elapsed=%.1fms",
-            request_key,
-            output_name,
-            len(psd_bytes),
-            _elapsed_ms(started_at),
-        )
-        return psd_bytes, output_name, cleanup_token
+    upload_name = ""
+    prompt_id = ""
+    info_file: dict[str, str] = {}
+    layer_info: dict[str, Any] = {}
+    history_files: list[dict[str, str]] = []
+    succeeded = False
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout, headers=_llm_queue_headers(request_id)) as client:
+            upload_name = await _upload_input_image(client, base_url, image_bytes, filename, content_type, request_key)
+            logger.info("[%s] ComfyUI 上传完成: upload_name=%s", request_key, upload_name)
+            prompt_id = await _enqueue_prompt(client, base_url, upload_name, request_key)
+            logger.info("[%s] ComfyUI prompt 已提交: prompt_id=%s", request_key, prompt_id)
+            history = await _wait_for_history(client, base_url, prompt_id, timeout)
+            logger.info("[%s] ComfyUI history 已完成: prompt_id=%s", request_key, prompt_id)
+            history_files = _list_output_files(history)
+            try:
+                info_file = await _wait_for_request_info_file(client, base_url, request_key, timeout=15)
+            except ComfyError:
+                logger.info("[%s] request layers.json 未直接可用，尝试从 history/legacy 输出定位", request_key)
+                info_file = _pick_layers_info_output(history) or {}
+                if not info_file:
+                    info_file = await _wait_for_layers_info_file(client, base_url, request_key, timeout=15)
+            logger.info("[%s] layers.json 已定位: %s", request_key, info_file)
+            layer_info = await _download_json(client, base_url, info_file)
+            _validate_layer_info_request(layer_info, request_key)
+            psd_file = _get_psd_output_file(layer_info, info_file)
+            logger.info("[%s] PSD 输出已定位: %s", request_key, psd_file)
+            psd_bytes = await _download_file(client, base_url, psd_file)
+            _validate_downloaded_psd(psd_bytes)
+            output_name = _make_output_name(layer_info, filename)
+            cleanup_targets = _collect_cleanup_targets(upload_name, info_file, layer_info, history_files)
+            cleanup_token = put_cleanup_data(
+                {
+                    "prompt_id": prompt_id,
+                    "uploaded_name": upload_name,
+                    "info_filename": info_file.get("filename", ""),
+                    "prefix": request_key,
+                    "directories": _collect_cleanup_directories(request_key),
+                    "files": cleanup_targets,
+                }
+            )
+            logger.info(
+                "[%s] SeeThrough 转换完成: output=%s output_size=%s elapsed=%.1fms",
+                request_key,
+                output_name,
+                len(psd_bytes),
+                _elapsed_ms(started_at),
+            )
+            succeeded = True
+            return psd_bytes, output_name, cleanup_token
+    finally:
+        if not succeeded and (upload_name or prompt_id):
+            logger.info("[%s] 任务未成功完成，触发 ComfyUI 远端资源兜底清理", request_key)
+            try:
+                await cleanup_remote_resources(
+                    {
+                        "prompt_id": prompt_id,
+                        "uploaded_name": upload_name,
+                        "info_filename": info_file.get("filename", ""),
+                        "prefix": request_key,
+                        "directories": _collect_cleanup_directories(request_key),
+                        "files": _collect_cleanup_targets(upload_name, info_file, layer_info, history_files),
+                    }
+                )
+            except Exception as exc:
+                logger.warning("[%s] 失败任务兜底清理异常: error=%s", request_key, exc)
 
 
 def _llm_queue_headers(request_id: str | None) -> dict[str, str]:
@@ -337,6 +407,14 @@ async def _enqueue_prompt(
         raise
     logger.info("[%s] ComfyUI 响应: stage=enqueue_prompt status=%s elapsed=%.1fms", filename_prefix, resp.status_code, _elapsed_ms(started_at))
     _raise_for_queue_full(resp)
+    if resp.status_code == 504:
+        raise ComfyQueueTimeoutError("排队超时，请稍后重试")
+    if resp.status_code == 502:
+        try:
+            err_body = resp.json()
+        except Exception:
+            err_body = resp.text
+        raise ComfyError(f"ComfyUI 上游执行失败: {err_body}")
     resp.raise_for_status()
 
     data = resp.json()
@@ -457,8 +535,6 @@ def _get_psd_output_file(layer_info: dict[str, Any], info_file: dict[str, str]) 
 
 def _validate_downloaded_psd(psd_bytes: bytes) -> None:
     try:
-        import io
-
         with io.BytesIO(psd_bytes) as fp:
             parsed = PSDImage.open(fp)
             actual_layers = len(parsed)
@@ -467,6 +543,114 @@ def _validate_downloaded_psd(psd_bytes: bytes) -> None:
 
     if actual_layers <= 1:
         raise ComfyError(f"ComfyUI 返回的 PSD 未包含有效分层: layers={actual_layers}")
+
+
+def extract_image_dimensions(image_bytes: bytes) -> tuple[int, int]:
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as opened:
+            img = ImageOps.exif_transpose(opened)
+            width, height = img.size
+    except Exception as exc:
+        raise ValueError("无法解析图片文件，请上传有效的 png/jpg/webp/bmp 图片") from exc
+
+    if width <= 0 or height <= 0:
+        raise ValueError("图片尺寸非法")
+    return int(width), int(height)
+
+
+def _encode_rgba_png(img: Image.Image) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _flatten_psd_leaf_layers(container) -> list[Any]:
+    leaves: list[Any] = []
+    for layer in container:
+        if layer.is_group():
+            leaves.extend(_flatten_psd_leaf_layers(layer))
+        else:
+            leaves.append(layer)
+    return leaves
+
+
+def extract_psd_layers(
+    psd_bytes: bytes,
+    original_width: int,
+    original_height: int,
+    *,
+    restore_original_size: bool = True,
+    trim: bool = True,
+) -> tuple[list[ExtractedPsdLayer], int, int]:
+    with io.BytesIO(psd_bytes) as fp:
+        psd = PSDImage.open(fp)
+        psd_width, psd_height = int(psd.width), int(psd.height)
+        leaf_layers = _flatten_psd_leaf_layers(psd)
+
+        extracted: list[ExtractedPsdLayer] = []
+        canvas_width = original_width if restore_original_size else psd_width
+        canvas_height = original_height if restore_original_size else psd_height
+
+        for idx, layer in enumerate(leaf_layers):
+            layer_name = str(getattr(layer, "name", "") or f"layer_{idx + 1}")
+            visible = bool(getattr(layer, "visible", True))
+            opacity = int(getattr(layer, "opacity", 255))
+
+            full_canvas = Image.new("RGBA", (psd_width, psd_height), (0, 0, 0, 0))
+            rendered = layer.composite()
+            if rendered is None:
+                rendered = layer.topil()
+            if rendered is not None:
+                rendered_rgba = rendered.convert("RGBA")
+                full_canvas.paste(rendered_rgba, (int(layer.left), int(layer.top)))
+
+            if restore_original_size and (psd_width, psd_height) != (original_width, original_height):
+                full_canvas = full_canvas.resize((original_width, original_height), Image.Resampling.LANCZOS)
+
+            canvas_width, canvas_height = int(full_canvas.width), int(full_canvas.height)
+            alpha_bbox = full_canvas.getchannel("A").getbbox()
+
+            if alpha_bbox is None:
+                bbox = {"x": 0, "y": 0, "width": 0, "height": 0}
+                empty = True
+                if trim:
+                    out_bytes = _encode_rgba_png(Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
+                    x, y, width, height = 0, 0, 1, 1
+                else:
+                    out_bytes = _encode_rgba_png(full_canvas)
+                    x, y, width, height = 0, 0, canvas_width, canvas_height
+            else:
+                left, top, right, bottom = alpha_bbox
+                bbox_w = int(right - left)
+                bbox_h = int(bottom - top)
+                bbox = {"x": int(left), "y": int(top), "width": bbox_w, "height": bbox_h}
+                empty = False
+                if trim:
+                    out_bytes = _encode_rgba_png(full_canvas.crop(alpha_bbox))
+                    x, y, width, height = int(left), int(top), bbox_w, bbox_h
+                else:
+                    out_bytes = _encode_rgba_png(full_canvas)
+                    x, y, width, height = 0, 0, canvas_width, canvas_height
+
+            extracted.append(
+                ExtractedPsdLayer(
+                    index=idx,
+                    z_index=idx,
+                    name=layer_name,
+                    filename=f"layer_{idx + 1:02d}.png",
+                    png_bytes=out_bytes,
+                    x=x,
+                    y=y,
+                    width=width,
+                    height=height,
+                    bbox=bbox,
+                    empty=empty,
+                    visible=visible,
+                    opacity=opacity,
+                )
+            )
+
+    return extracted, canvas_width, canvas_height
 
 
 def _make_request_prefix(original_filename: str) -> str:
@@ -628,9 +812,12 @@ def _raise_for_queue_full(resp: httpx.Response) -> None:
         payload = resp.json()
     except Exception:
         payload = {}
-    message = payload.get("error") if isinstance(payload, dict) else ""
-    if str(message).strip().lower() == "queue is full":
+    raw_message = ""
+    if isinstance(payload, dict):
+        raw_message = str(payload.get("message") or payload.get("error") or "").strip()
+    if not raw_message or raw_message.lower() == "queue is full":
         raise ComfyQueueFullError("队列已满，请等待")
+    raise ComfyQueueFullError(raw_message)
 
 
 async def _list_output_directory_files(client: httpx.AsyncClient, base_url: str) -> list[str]:

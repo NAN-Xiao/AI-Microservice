@@ -74,9 +74,10 @@ def _build_settings() -> "Settings":
     service_name = str(_section_get(c, "service", "name", "see_through"))
 
     comfyui_base_url = str(_from_env("COMFYUI_BASE_URL", _section_get(c, "comfyui", "base_url", ""))).rstrip("/")
-    comfyui_timeout = _from_env("COMFYUI_TIMEOUT", _section_get(c, "comfyui", "timeout_seconds", 600), int)
+    comfyui_timeout = _from_env("COMFYUI_TIMEOUT", _section_get(c, "comfyui", "timeout_seconds", 900), int)
     comfyui_poll_interval = _from_env("COMFYUI_POLL_INTERVAL", _section_get(c, "comfyui", "poll_interval_seconds", 1), float)
     comfyui_concurrency = _from_env("COMFYUI_CONCURRENCY", _section_get(c, "comfyui", "concurrency", 0), int)
+    comfyui_max_queue_size = _from_env("COMFYUI_MAX_QUEUE_SIZE", _section_get(c, "comfyui", "max_queue_size", 0), int)
     workflow_path = str(_from_env("COMFYUI_WORKFLOW_PATH", _section_get(c, "comfyui", "workflow_path", "resources/workflow.json")))
     workflow_input_node_id = str(_from_env("COMFYUI_WORKFLOW_INPUT_NODE_ID", _section_get(c, "comfyui", "workflow_input_node_id", "27")))
     workflow_input_field = str(_from_env("COMFYUI_WORKFLOW_INPUT_FIELD", _section_get(c, "comfyui", "workflow_input_field", "image")))
@@ -92,6 +93,7 @@ def _build_settings() -> "Settings":
         comfyui_timeout=comfyui_timeout,
         comfyui_poll_interval=comfyui_poll_interval,
         comfyui_concurrency=comfyui_concurrency,
+        comfyui_max_queue_size=comfyui_max_queue_size,
         workflow_path=workflow_path,
         workflow_input_node_id=workflow_input_node_id,
         workflow_input_field=workflow_input_field,
@@ -118,6 +120,7 @@ class Settings:
     comfyui_timeout: int
     comfyui_poll_interval: float
     comfyui_concurrency: int
+    comfyui_max_queue_size: int
     workflow_path: str
     workflow_input_node_id: str
     workflow_input_field: str

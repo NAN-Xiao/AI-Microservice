@@ -11,7 +11,8 @@ comfyui:
   base_url: http://10.1.5.194:8080/proxy
   timeout_seconds: 900
   poll_interval_seconds: 1
-  concurrency: 1
+  concurrency: 0
+  max_queue_size: 0
   workflow_path: resources/workflow.json
   workflow_input_node_id: "1"
   workflow_input_field: image
